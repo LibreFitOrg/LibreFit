@@ -391,4 +391,7 @@
     <string name="increase_reps_by_5">Augmenter répétitions de 5</string>
     <string name="decrease_time_by_30_seconds">Réduire temps de 30 secondes</string>
     <string name="increase_time_by_30_seconds">Augmenter temps de 30 secondes</string>
+    <string name="dont_update">Ne pas mettre à jour</string>
+    <string name="always_update">Toujours mettre à jour</string>
+    <string name="always_ask">Toujours demander</string>
 </resources>
