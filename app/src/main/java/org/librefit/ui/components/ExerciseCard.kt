@@ -11,11 +11,11 @@ package org.librefit.ui.components
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,8 +45,6 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -70,6 +68,7 @@ import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -129,8 +128,10 @@ import kotlin.time.Duration.Companion.seconds
  * A custom [ElevatedCard] designed to display an [UiExerciseWithSets] with a uniform appearance across
  * the app.
  *
- * @param modifier A [Modifier] that should be passed as `Modifier.animateItem` to enable
- * animation for the card within the list.
+ * @param modifier A [Modifier] applied to the card's root (e.g. shadow/elevation).
+ * List placement animation is not applied here: hosts own it via `ReorderableItem`'s
+ * `animateItemModifier` so it can be gated while this card's size transition runs
+ * (see [onSizeTransitionChange]).
  * @param animatedVisibilityScope Used for image's animation transition
  * @param exerciseWithSets An instance of [UiExerciseWithSets] containing all the relevant information
  * required for the card display.
@@ -181,11 +182,17 @@ import kotlin.time.Duration.Companion.seconds
  * @param workout A Boolean flag indicating whether a checkbox should be displayed next to each set.
  * @param applyPreviousSetPerformance Triggered when the user clicks the previous set performance
  * (on the left to the set counter) * and should update the current set with the values of the previous set.
+ * @param saveDefaultBarWeight A function invoked when the user saves a default barbell weight from
+ * the barbell calculator.
+ * @param onSizeTransitionChange A callback invoked with `true` when the collapse/expand size
+ * transition starts and `false` when it ends (the [MutableTransitionState] becomes idle). The start
+ * is reported synchronously in the same frame as the transition begins; the end is reported once
+ * the animation completes. List hosts pass this to disable placement animation while any card's
+ * size transition is running, so it cannot fight the height change. Reports are idempotent: the
+ * caller should track the card's ID in a set (add on `true`, remove on `false`) and additionally
+ * remove the ID when the card leaves composition mid-transition, since a disposed card can no
+ * longer report the end.
  */
-@OptIn(
-    ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class,
-    ExperimentalMaterial3ExpressiveApi::class
-)
 @Composable
 fun SharedTransitionScope.ExerciseCard(
     modifier: Modifier = Modifier,
@@ -217,6 +224,7 @@ fun SharedTransitionScope.ExerciseCard(
     updateIdSetWithRunningStopwatch: (Long?) -> Unit = {},
     applyPreviousSetPerformance: (Long) -> Unit = {},
     saveDefaultBarWeight: (Double) -> Unit,
+    onSizeTransitionChange: (Boolean) -> Unit = {},
 ) {
     val unit = autoUnitSuffix()
 
@@ -226,6 +234,30 @@ fun SharedTransitionScope.ExerciseCard(
     )
 
     var showMenu by rememberSaveable { mutableStateOf(false) }
+
+    // Drives the collapse/expand AnimatedVisibility below and lets the caller observe
+    // when the size transition is actually running (!isIdle) instead of guessing
+    // with a timer. The caller disables the list's placement animation during this
+    // window so it cannot fight the height change.
+    val collapseState = remember { MutableTransitionState(!isCollapsed) }
+    collapseState.targetState = !isCollapsed
+    // Report the start of the transition synchronously (same frame as the targetState
+    // write above): snapshotFlow would lag by a snapshot apply, by which time the
+    // placement animation it gates has already started. isIdle flips to false the
+    // moment targetState diverges from currentState, so this fires immediately.
+    // SideEffect runs after composition commits in the same frame; the repeated
+    // `true` reports on later recompositions are idempotent for the caller.
+    SideEffect {
+        if (!collapseState.isIdle) onSizeTransitionChange(true)
+    }
+    // End-of-transition reporting only: the start is signalled synchronously above.
+    LaunchedEffect(collapseState) {
+        snapshotFlow { !collapseState.isIdle }
+            .collect { isTransitioning ->
+                if (!isTransitioning) onSizeTransitionChange(false)
+            }
+    }
+
     val shape = MaterialTheme.shapes.extraLarge
     ElevatedCard(
         modifier = modifier.shadow(
@@ -349,7 +381,7 @@ fun SharedTransitionScope.ExerciseCard(
                 }
             }
 
-            AnimatedVisibility(visible = !isCollapsed) {
+            AnimatedVisibility(visibleState = collapseState) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -688,7 +720,6 @@ fun SharedTransitionScope.ExerciseCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Set(
     i: Int,
@@ -1061,7 +1092,6 @@ private fun Set(
 }
 
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Preview(wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE)
 @Composable
 private fun ExerciseCardPreview() {

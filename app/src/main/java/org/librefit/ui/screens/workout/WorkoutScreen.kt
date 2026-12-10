@@ -11,7 +11,6 @@ package org.librefit.ui.screens.workout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
@@ -32,7 +31,6 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ElevatedToggleButton
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarDefaults.ScreenOffset
 import androidx.compose.material3.HorizontalDivider
@@ -103,7 +101,6 @@ import org.librefit.util.Formatter
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.WorkoutScreen(
     onNavigateBack: () -> Unit,
@@ -273,7 +270,6 @@ fun SharedTransitionScope.WorkoutScreen(
 }
 
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SharedTransitionScope.WorkoutScreenContent(
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -334,6 +330,16 @@ private fun SharedTransitionScope.WorkoutScreenContent(
     }
 
     var isReorderingEnabled by rememberSaveable { mutableStateOf(false) }
+
+    // True while any card's collapse/expand size transition is actually running
+    // (reported by ExerciseCard via MutableTransitionState.isIdle, no timers). During
+    // this window the items move only because their height changes, so their placement
+    // animation must be disabled to avoid it fighting the height animation and making
+    // off-screen items replay stale placement animations when they enter the viewport.
+    // Outside this window (e.g. while actually dragging) the placement animation stays
+    // on so items smoothly slide aside during reorder swaps.
+    var transitioningCardIds by remember { mutableStateOf(setOf<Long>()) }
+    val isSizeTransitioning = transitioningCardIds.isNotEmpty()
 
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // Get IDs from the dragged keys
@@ -439,11 +445,29 @@ private fun SharedTransitionScope.WorkoutScreenContent(
                 items = exercisesWithSets,
                 key = { _, exercise -> exercise.exercise.id }
             ) { i, exerciseWithSets ->
-                ReorderableItem(reorderableLazyListState, key = exerciseWithSets.exercise.id) { isDragging ->
+                ReorderableItem(
+                    reorderableLazyListState,
+                    key = exerciseWithSets.exercise.id,
+                    // Disable the placement animation only while the cards' height is
+                    // transitioning (collapse/expand); keep it while dragging so items
+                    // smoothly slide aside when swaps happen.
+                    animateItemModifier = if (isSizeTransitioning)
+                        Modifier.animateItem(placementSpec = null) else Modifier.animateItem()
+                ) { isDragging ->
 
                     val interactionSource = remember { MutableInteractionSource() }
+                    // Safety net: if this card leaves composition mid-transition (deleted,
+                    // scrolled out of the viewport, screen popped), its ExerciseCard
+                    // LaunchedEffect is cancelled before it can report the transition end,
+                    // which would leave the ID in transitioningCardIds forever and keep
+                    // placement animation disabled for every item. Removing the ID on
+                    // disposal is idempotent (minus of an absent element is a no-op).
+                    DisposableEffect(exerciseWithSets.exercise.id) {
+                        onDispose {
+                            transitioningCardIds -= exerciseWithSets.exercise.id
+                        }
+                    }
                     ExerciseCard(
-                        modifier = Modifier.animateItem(),
                         animatedVisibilityScope = animatedVisibilityScope,
                         exerciseWithSets = exerciseWithSets,
                         previousPerformances = previousPerformances.getOrNull(i),
@@ -480,7 +504,14 @@ private fun SharedTransitionScope.WorkoutScreenContent(
                         updateSetLoad = updateSetLoad,
                         updateSetCompleted = updateSetCompleted,
                         applyPreviousSetPerformance = applyPreviousSetPerformance,
-                        saveDefaultBarWeight = saveDefaultBarWeight
+                        saveDefaultBarWeight = saveDefaultBarWeight,
+                        onSizeTransitionChange = { isTransitioning ->
+                            transitioningCardIds = if (isTransitioning) {
+                                transitioningCardIds + exerciseWithSets.exercise.id
+                            } else {
+                                transitioningCardIds - exerciseWithSets.exercise.id
+                            }
+                        }
                     )
                 }
             }
@@ -490,7 +521,6 @@ private fun SharedTransitionScope.WorkoutScreenContent(
 }
 
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BoxScope.FloatingWorkoutActionBar(
     restTimerProgress: Float,
@@ -587,7 +617,6 @@ private fun BoxScope.FloatingWorkoutActionBar(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Preview(device = "id:medium_phone")
 @Composable
 private fun WorkoutScreenPreview() {
