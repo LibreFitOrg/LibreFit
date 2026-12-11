@@ -526,6 +526,7 @@
     <string name="any">Any</string>
     <string name="checkbox">Checkbox</string>
     <string name="show_only_custom_exercises">Show only custom exercises</string>
+    <string name="custom_only">Custom only</string>
 
 
     <!--Notification and channels-->

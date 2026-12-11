@@ -20,35 +20,22 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CheckableDropdownMenuItem
-import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExposedDropdownMenu
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonShapes
@@ -58,13 +45,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
@@ -85,12 +70,7 @@ import org.librefit.R
 import org.librefit.db.entity.ExerciseDC
 import org.librefit.enums.exercise.Category
 import org.librefit.enums.exercise.Equipment
-import org.librefit.enums.exercise.ExerciseProperty
 import org.librefit.enums.exercise.FilterValue
-import org.librefit.enums.exercise.Force
-import org.librefit.enums.exercise.Level
-import org.librefit.enums.exercise.Mechanic
-import org.librefit.enums.exercise.Muscle
 import org.librefit.enums.userPreferences.ThemeMode
 import org.librefit.ui.components.LibreFitLazyColumn
 import org.librefit.ui.components.LibreFitScaffold
@@ -101,10 +81,8 @@ import org.librefit.ui.models.mappers.toEntity
 import org.librefit.ui.screens.shared.SharedViewModel
 import org.librefit.ui.theme.LibreFitTheme
 import org.librefit.util.Formatter.exerciseEnumToStringId
-import kotlin.reflect.KClass
 
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.ExercisesScreen(
     addExercises: Boolean,
@@ -179,7 +157,6 @@ fun SharedTransitionScope.ExercisesScreen(
 
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.ExercisesScreenContent(
     addExercises: Boolean,
@@ -251,16 +228,11 @@ private fun SharedTransitionScope.ExercisesScreenContent(
                 }
 
 
-                var isFilterExpanded by rememberSaveable { mutableStateOf(false) }
-
-
-
-                ElevatedCard(
-                    modifier = Modifier.padding(horizontal = animatedHorizontalPadding),
-                    shape = MaterialTheme.shapes.extraLarge,
-                ) {
-                    // search bar
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column {
+                    ElevatedCard(
+                        modifier = Modifier.padding(horizontal = animatedHorizontalPadding),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
                         Surface(
                             shape = SearchBarDefaults.inputFieldShape,
                             color = SearchBarDefaults.colors().containerColor,
@@ -298,68 +270,20 @@ private fun SharedTransitionScope.ExercisesScreenContent(
                                             )
                                         }
                                     }
-                                },
-                                trailingIcon = {
-                                    IconToggleButton(
-                                        checked = isFilterExpanded,
-                                        onCheckedChange = { isFilterExpanded = it },
-                                        colors = IconButtonDefaults.iconToggleButtonVibrantColors()
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_filter),
-                                            contentDescription = stringResource(R.string.filters)
-                                        )
-                                    }
                                 }
                             )
                         }
-                        // Filters
-                        AnimatedVisibility(
-                            visible = isFilterExpanded,
-                            label = "FiltersAnimation"
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(all = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(20.dp)
-                            ) {
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                    horizontalArrangement = Arrangement.SpaceAround
-                                ) {
-                                    ExerciseProperty.propertiesPairsByEnum.forEach { propertiesPair ->
-                                        ItemFilter(
-                                            pair = propertiesPair,
-                                            update = updateFilter,
-                                            value = filterValue
-                                        )
-                                    }
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(all = 15.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.show_only_custom_exercises),
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Switch(
-                                        checked = filterValue.showOnlyCustomExercises,
-                                        onCheckedChange = {
-                                            updateFilter(filterValue.copy(showOnlyCustomExercises = it))
-                                        }
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
+            }
+
+            item {
+                // Filter chips row (M3 FilterChip pattern) directly under the search field.
+                // Each chip opens one DropdownMenu anchored to itself; values live-apply.
+                ExerciseFilterChips(
+                    filterValue = filterValue,
+                    onFilterChange = updateFilter,
+                )
             }
 
             if (filteredExerciseList.isEmpty()) {
@@ -399,115 +323,6 @@ private fun SharedTransitionScope.ExercisesScreenContent(
     }
 }
 
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ItemFilter(
-    pair: Pair<List<ExerciseProperty?>, KClass<out ExerciseProperty>>,
-    update: (FilterValue) -> Unit,
-    value: FilterValue
-) {
-    val options: List<ExerciseProperty?> = pair.first
-
-    val enumType = pair.second
-
-    val propertyFilterValue: ExerciseProperty? = when (enumType) {
-        Level::class -> value.level
-        Force::class -> value.force
-        Mechanic::class -> value.mechanic
-        Muscle::class -> value.muscles
-        Equipment::class -> value.equipment
-        Category::class -> value.category
-        else -> null
-    }
-
-    var expanded by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier.width(150.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = stringResource(
-                id = when (enumType) {
-                    Level::class -> R.string.level
-                    Force::class -> R.string.force
-                    Mechanic::class -> R.string.mechanic
-                    Muscle::class -> R.string.muscles
-                    Equipment::class -> R.string.equipment
-                    Category::class -> R.string.category
-                    else -> R.string.any
-                }
-            )
-        )
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { expanded = it },
-        ) {
-            OutlinedTextField(
-                shape = MaterialTheme.shapes.large,
-                readOnly = true,
-                value = stringResource(exerciseEnumToStringId(propertyFilterValue)),
-                onValueChange = {},
-                singleLine = true,
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-                },
-                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
-            )
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                // Allow DropdownMenuGroup to control styling, shape, and elevation
-                containerColor = Color.Transparent,
-                shadowElevation = 0.dp,
-                border = null
-            ) {
-                // Wrap items inside Expressive DropdownMenuGroup
-                DropdownMenuGroup(
-                    shapes = MenuDefaults.groupShape(0, 1)
-                ) {
-                    val itemCount = options.size
-
-                    options.forEachIndexed { index, enum ->
-                        val isSelected = enum == propertyFilterValue
-
-                        CheckableDropdownMenuItem(
-                            checked = isSelected,
-                            onCheckedChange = {
-                                when (enumType) {
-                                    Force::class -> update(value.copy(force = enum as Force?))
-                                    Level::class -> update(value.copy(level = enum as Level?))
-                                    Mechanic::class -> update(value.copy(mechanic = enum as Mechanic?))
-                                    Muscle::class -> update(value.copy(muscles = enum as Muscle?))
-                                    Equipment::class -> update(value.copy(equipment = enum as Equipment?))
-                                    Category::class -> update(value.copy(category = enum as Category?))
-                                    else -> {}
-                                }
-                                expanded = false
-                            },
-                            text = {
-                                Text(text = stringResource(exerciseEnumToStringId(enum)))
-                            },
-                            // Expressive rounded shapes per item position in group
-                            shapes = MenuDefaults.itemShape(index, itemCount),
-                            trailingContent = if (isSelected) {
-                                {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_check),
-                                        contentDescription = stringResource(R.string.checkbox),
-                                        modifier = Modifier.size(MenuDefaults.TrailingIconSize)
-                                    )
-                                }
-                            } else null
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
