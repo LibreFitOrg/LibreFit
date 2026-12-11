@@ -385,4 +385,5 @@
     <string name="language_portuguese">Portugués</string>
     <string name="target_weight">Peso objetivo</string>
     <string name="increase_weight_by_10">Incrementar peso por 10</string>
+    <string name="equipment_ez_curl_bar">Barra Z</string>
 </resources>
