@@ -382,4 +382,7 @@
     <string name="hide_images_desc">Las imágenes de los ejercicios estarán ocultas.</string>
     <string name="show_images_desc">Se mostrarán imágenes de los ejercicios.</string>
     <string name="unit_system">Sistema de unidades</string>
+    <string name="language_portuguese">Portugués</string>
+    <string name="target_weight">Peso objetivo</string>
+    <string name="increase_weight_by_10">Incrementar peso por 10</string>
 </resources>
