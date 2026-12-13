@@ -386,4 +386,6 @@
     <string name="target_weight">Peso objetivo</string>
     <string name="increase_weight_by_10">Incrementar peso por 10</string>
     <string name="equipment_ez_curl_bar">Barra Z</string>
+    <string name="chip_selected">Seleccionado</string>
+    <string name="chip_not_selected">No seleccionado</string>
 </resources>
