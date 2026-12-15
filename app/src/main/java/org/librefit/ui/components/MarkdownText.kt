@@ -12,7 +12,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -75,7 +74,6 @@ fun MarkdownText(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun parseMarkdownToAnnotatedString(markdown: String): AnnotatedString {
     // Define regex patterns
@@ -119,13 +117,13 @@ fun parseMarkdownToAnnotatedString(markdown: String): AnnotatedString {
 
     val body = MaterialTheme.typography.bodyLarge.toSpanStyle()
 
-    for (token in tokens) {
-        if (token.start < currentIndex) continue
-        appendGapText(token.start)
+    for ((type, start, end, groups) in tokens) {
+        if (start < currentIndex) continue
+        appendGapText(start)
 
-        when (token.type) {
+        when (type) {
             TokenType.LINK -> {
-                val (linkText, linkUrl) = token.groups
+                val [linkText, linkUrl] = groups
                 val styleStart = builder.length
                 builder.append(linkText)
                 builder.addStyle(
@@ -146,7 +144,7 @@ fun parseMarkdownToAnnotatedString(markdown: String): AnnotatedString {
             }
 
             TokenType.BOLD -> {
-                val boldContent = token.groups[0]
+                val boldContent = groups[0]
                 val styleStart = builder.length
                 builder.append(boldContent)
                 builder.addStyle(
@@ -157,7 +155,7 @@ fun parseMarkdownToAnnotatedString(markdown: String): AnnotatedString {
             }
 
             TokenType.ITALIC -> {
-                val italicContent = token.groups[0]
+                val italicContent = groups[0]
                 val styleStart = builder.length
                 builder.append(italicContent)
                 builder.addStyle(
@@ -168,8 +166,8 @@ fun parseMarkdownToAnnotatedString(markdown: String): AnnotatedString {
             }
 
             TokenType.HEADING -> {
-                val headingLevel = token.groups[0].length // Number of '#' (1 to 3)
-                val headingText = token.groups[1]
+                val headingLevel = groups[0].length // Number of '#' (1 to 3)
+                val headingText = groups[1]
                 val styleStart = builder.length
                 builder.append(headingText)
                 when (headingLevel) {
@@ -216,11 +214,11 @@ fun parseMarkdownToAnnotatedString(markdown: String): AnnotatedString {
 
             TokenType.LIST -> {
                 builder.append("• ")
-                builder.append(parseMarkdownToAnnotatedString(token.groups[0]))
+                builder.append(parseMarkdownToAnnotatedString(groups[0]))
                 builder.appendLine()
             }
         }
-        currentIndex = token.end
+        currentIndex = end
     }
 
     appendGapText(markdown.length)

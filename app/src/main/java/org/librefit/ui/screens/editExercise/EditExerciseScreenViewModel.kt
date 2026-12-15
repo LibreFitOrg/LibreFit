@@ -29,7 +29,6 @@ import org.librefit.enums.exercise.Muscle
 import org.librefit.nav.Route
 import org.librefit.ui.models.UiExerciseDC
 import org.librefit.ui.models.mappers.toEntity
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 class EditExerciseScreenViewModel(
@@ -42,8 +41,7 @@ class EditExerciseScreenViewModel(
 
     val exerciseDCid = route.exerciseDCid
 
-    @OptIn(ExperimentalUuidApi::class)
-    private val isCustomExercise = if (exerciseDCid.isBlank()) true else runCatching {
+    private val isCustomExercise = exerciseDCid.isBlank() || runCatching {
         Uuid.parseHexDash(exerciseDCid)
     }.fold(
         onFailure = { false },
@@ -61,7 +59,6 @@ class EditExerciseScreenViewModel(
         }
     }
 
-    @OptIn(ExperimentalUuidApi::class)
     fun saveExercise() {
         viewModelScope.launch(Dispatchers.IO) {
             datasetRepository.upsertExercise(

@@ -910,12 +910,12 @@ private fun Set(
                     onClick = { applyPreviousSet(set.id) },
                     modifier = Modifier.wrapContentWidth()
                 ) {
-                    val (previousReps, previousLoad, previousTime) = values
+                    val (reps, load, time) = values
                     val text = when (setMode) {
-                        SetMode.LOAD -> "${previousLoad.formatToText()}\n* $previousReps"
-                        SetMode.BODYWEIGHT -> "$previousReps"
-                        SetMode.BODYWEIGHT_WITH_LOAD -> "${previousLoad.formatToText()}\n* $previousReps"
-                        SetMode.DURATION -> Formatter.formateSecondsInMinutesAndSeconds(previousTime)
+                        SetMode.LOAD -> "${load.formatToText()}\n* $reps"
+                        SetMode.BODYWEIGHT -> "$reps"
+                        SetMode.BODYWEIGHT_WITH_LOAD -> "${load.formatToText()}\n* $reps"
+                        SetMode.DURATION -> Formatter.formateSecondsInMinutesAndSeconds(time)
                     }
                     Text(
                         text = text,

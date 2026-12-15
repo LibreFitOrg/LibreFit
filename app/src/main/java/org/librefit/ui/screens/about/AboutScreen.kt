@@ -139,12 +139,12 @@ fun AboutScreen(
                 AboutWarningButton(onClick = { infoMode.value = InfoMode.KEEP_ANDROID_OPEN })
             }
 
-            aboutSections.forEach { (sectionTitle, entries) ->
-                item(key = "section_$sectionTitle") {
-                    HeadlineText(stringResource(sectionTitle))
+            aboutSections.forEach { (title, entries) ->
+                item(key = "section_$title") {
+                    HeadlineText(stringResource(title))
                 }
 
-                items(entries, key = { entry -> "$sectionTitle:${entry.title}" }) { entry ->
+                items(entries, key = { entry -> "$title:${entry.title}" }) { entry ->
                     AboutItem(
                         icon = painterResource(entry.icon),
                         text = stringResource(entry.title),

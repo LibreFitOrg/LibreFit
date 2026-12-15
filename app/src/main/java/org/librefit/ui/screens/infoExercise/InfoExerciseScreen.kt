@@ -11,7 +11,6 @@ package org.librefit.ui.screens.infoExercise
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
@@ -46,8 +45,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -131,7 +128,6 @@ import org.librefit.util.Formatter.formatTime
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.InfoExerciseScreen(
     id: Long,
@@ -171,7 +167,6 @@ fun SharedTransitionScope.InfoExerciseScreen(
 
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.InfoExerciseScreenContent(
     id: Long,
@@ -531,7 +526,6 @@ private fun InstructionsPage(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.HistoryPage(
     workoutsWithExercises: List<UiWorkoutWithExercisesAndSets>,
@@ -774,7 +768,6 @@ private fun SharedTransitionScope.HistoryPage(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SharedTransitionScope.AlternatingImages(
     stringId: String,
@@ -917,7 +910,6 @@ private fun SharedTransitionScope.AlternatingImages(
 
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Preview
 @Composable
 private fun InfoExercisePreview() {

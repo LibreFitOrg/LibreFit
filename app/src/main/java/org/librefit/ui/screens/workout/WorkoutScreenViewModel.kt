@@ -223,7 +223,7 @@ class WorkoutScreenViewModel(
                 if (runningSetId != null) {
                     exercises.value.flatMap { it.sets }.find { it.id == runningSetId }?.let {
                         // Launch a new coroutine for the timer and assign it to the Job.
-                        stopwatchJob = launch { startSetStopwatch(it) }
+                        stopwatchJob = this@launch.launch { startSetStopwatch(it) }
                     }
                 }
             }
@@ -540,7 +540,7 @@ class WorkoutScreenViewModel(
             // Observe workout and exercises only, ignoring timeElapsed to avoid frequent resets
             combine(workout, exercises) { w, e -> w to e }
                 .debounce(2000.milliseconds)
-                .collect { (w, e) ->
+                .collect { [w, e] ->
                     // Do not save when user navigates away
                     if (isFocused) {
                         saveRunningWorkout(Triple(w, e, timeElapsed.value))
@@ -552,7 +552,7 @@ class WorkoutScreenViewModel(
     private val _runningWorkoutId = MutableStateFlow(0L)
     val runningWorkoutId = _runningWorkoutId.asStateFlow()
     suspend fun saveRunningWorkout(state: Triple<UiWorkout, List<UiExerciseWithSets>, Int>) {
-        val (w, e, t) = state
+        val [w, e, t] = state
         _runningWorkoutId.update { id ->
             workoutRepository.addWorkoutWithExercisesAndSets(
                 WorkoutWithExercisesAndSets(

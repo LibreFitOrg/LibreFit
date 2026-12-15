@@ -26,8 +26,6 @@ import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -100,7 +98,6 @@ import kotlin.math.round
 import kotlin.random.Random
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeasurementScreen(
     viewModel: MeasurementScreenViewModel = koinViewModel(),
@@ -234,7 +231,6 @@ fun MeasurementScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MeasurementScreenContent(
     measurements: List<Measurement>,

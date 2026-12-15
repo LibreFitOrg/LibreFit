@@ -79,7 +79,7 @@ fun ExerciseFilterChips(
             Alignment.CenterHorizontally
         ),
     ) {
-        ExerciseProperty.propertiesPairsByEnum.forEach { (options, enumType) ->
+        ExerciseProperty.propertiesPairsByEnum.forEach { [options, enumType] ->
             val currentValue = when (enumType) {
                 Level::class -> filterValue.level
                 Force::class -> filterValue.force

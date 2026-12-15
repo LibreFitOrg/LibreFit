@@ -8,7 +8,6 @@
 
 package org.librefit.nav
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -74,7 +73,6 @@ val LocalUnitSystem = compositionLocalOf { UnitSystem.METRIC }
  *   intentionally skipped) so the host activity can clear its pending state.
  * @param sharedViewModel shared app-level ViewModel provided by Koin.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun NavigationHost(
     initialDeepLink: Route? = null,
