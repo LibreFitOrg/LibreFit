@@ -459,6 +459,7 @@ fun SharedTransitionScope.ExerciseCard(
                         AnimatedVisibility(visible = showSlider) {
                             Slider(
                                 state = sliderState,
+                                onValueChange = {},
                                 onValueChangeFinished = {
                                     // Only hit the ViewModel when the user finishes dragging/clicking
                                     updateExerciseRestTime(
