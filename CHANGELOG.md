@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
--
+- New (13) exercises [#132](https://github.com/LibreFitOrg/LibreFit/pull/132) and [#160](https://github.com/LibreFitOrg/LibreFit/pull/160)
+- Option to update routines with the values of completed sets at the end of a workout [#44](https://github.com/LibreFitOrg/LibreFit/issues/44)
 
 ### Changed
 
@@ -25,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
--
+- List flickering [#200](https://github.com/LibreFitOrg/LibreFit/issues/200)
+- Crash when leaving workout screen via Back [#215](https://github.com/LibreFitOrg/LibreFit/pull/215)
 
 ## [0.5.0] - 2026-09-18
 

@@ -97,7 +97,6 @@ fun LibraryScreen() {
 
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Preview
 @Composable
 private fun LibraryScreenPreview() {

@@ -9,7 +9,6 @@
 package org.librefit.ui.screens.calendar
 
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -67,7 +66,6 @@ class CalendarScreenViewModel(
         )
 
 
-    @OptIn(ExperimentalMaterial3Api::class)
     val selectableDates: StateFlow<SelectableDates> = workoutsList
         .map { list ->
             object : SelectableDates {
@@ -85,7 +83,6 @@ class CalendarScreenViewModel(
             initialValue = DatePickerDefaults.AllDates
         )
 
-    @OptIn(ExperimentalMaterial3Api::class)
     val yearRange: StateFlow<IntRange> = workoutsList
         .map { list ->
             if (list.isEmpty()) {

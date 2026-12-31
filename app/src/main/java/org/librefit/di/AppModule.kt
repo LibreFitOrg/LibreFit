@@ -99,7 +99,7 @@ val libreFitModules = module {
     viewModel { MeasurementScreenViewModel(get(), get(named<DefaultDispatcher>()), get()) }
 
     // Route-assisted ViewModels — route supplied by the caller via parametersOf
-    viewModel { (route: Route.BeforeSavingScreen) ->
+    viewModel { [route: Route.BeforeSavingScreen] ->
         BeforeSavingScreenViewModel(
             route,
             get(),
@@ -109,19 +109,19 @@ val libreFitModules = module {
             get(named<IoDispatcher>()),
         )
     }
-    viewModel { (route: Route.EditExerciseScreen) ->
+    viewModel { [route: Route.EditExerciseScreen] ->
         EditExerciseScreenViewModel(route, get(), get())
     }
-    viewModel { (route: Route.EditWorkoutScreen) ->
+    viewModel { [route: Route.EditWorkoutScreen] ->
         EditWorkoutScreenViewModel(route, get(), get(named<IoDispatcher>()), get())
     }
-    viewModel { (route: Route.InfoExerciseScreen) ->
+    viewModel { [route: Route.InfoExerciseScreen] ->
         InfoExerciseScreenViewModel(route, get(), get(), get(), get())
     }
-    viewModel { (route: Route.InfoWorkoutScreen) ->
+    viewModel { [route: Route.InfoWorkoutScreen] ->
         InfoWorkoutScreenViewModel(route, get(), get(), get(named<IoDispatcher>()), get())
     }
-    viewModel { (route: Route.WorkoutScreen) ->
+    viewModel { [route: Route.WorkoutScreen] ->
         WorkoutScreenViewModel(
             route,
             get(),

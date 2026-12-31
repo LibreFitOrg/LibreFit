@@ -13,7 +13,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import org.librefit.enums.supporter.SignatureVerificationResult
 import org.librefit.enums.supporter.SupporterVerificationResult
-import org.librefit.util.SupporterVerifier.PUBLIC_KEY_STRING
 import java.security.InvalidKeyException
 import java.security.KeyFactory
 import java.security.NoSuchAlgorithmException

@@ -8,12 +8,10 @@
 
 package org.librefit.ui.theme
 
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -24,7 +22,6 @@ import org.librefit.ui.components.LibreFitLazyColumn
 import org.librefit.ui.components.LibreFitScaffold
 
 
-@OptIn(ExperimentalTextApi::class)
 val bodyFontFamily = FontFamily(
     Font(
         resId = R.font.roboto_flex_variable,
@@ -37,7 +34,6 @@ val bodyFontFamily = FontFamily(
 )
 
 
-@OptIn(ExperimentalTextApi::class)
 val bodyFontFamilyEmphasized = FontFamily(
     Font(
         resId = R.font.roboto_flex_variable,
@@ -58,7 +54,6 @@ val bodyFontFamilyEmphasized = FontFamily(
 )
 
 
-@OptIn(ExperimentalTextApi::class)
 val displayFontFamily = FontFamily(
     Font(
         resId = R.font.roboto_flex_variable,
@@ -70,7 +65,6 @@ val displayFontFamily = FontFamily(
     )
 )
 
-@OptIn(ExperimentalTextApi::class)
 val displayFontFamilyEmphasized = FontFamily(
     Font(
         resId = R.font.roboto_flex_variable,
@@ -91,11 +85,9 @@ val displayFontFamilyEmphasized = FontFamily(
 )
 
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val baseline = Typography()
 
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 val AppTypography = Typography(
     displayLarge = baseline.displayLarge.copy(fontFamily = displayFontFamily),
     displayMedium = baseline.displayMedium.copy(fontFamily = displayFontFamily),
@@ -129,11 +121,10 @@ val AppTypography = Typography(
     labelSmallEmphasized = baseline.labelSmallEmphasized.copy(fontFamily = bodyFontFamilyEmphasized),
 )
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Preview
 @Composable
 private fun TypographyPreview() {
-    val showOnlyEmphasized: Boolean? = true
+    val showOnlyEmphasized: Boolean = true
     LibreFitTheme(dynamicColor = false, themeMode = ThemeMode.DARK) {
         LibreFitScaffold { innerPadding ->
             LibreFitLazyColumn(innerPadding = innerPadding) {

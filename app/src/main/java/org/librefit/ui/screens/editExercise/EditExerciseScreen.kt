@@ -20,10 +20,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.CheckableDropdownMenuItem
 import androidx.compose.material3.DropdownMenuGroup
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -34,11 +35,14 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.librefit.R
@@ -117,7 +123,6 @@ fun SharedTransitionScope.EditExerciseScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SharedTransitionScope.EditExerciseScreenContent(
     exerciseDcId: String,
@@ -163,6 +168,45 @@ private fun SharedTransitionScope.EditExerciseScreenContent(
 
     BackHandler(enabled = !showConfirmExitDialog.value) {
         showConfirmExitDialog.value = true
+    }
+
+    val nameTextFieldState = rememberTextFieldState(initialText = name)
+    // External writes (async load) must reach the buffer; compare against the current
+    // text so self-writes from typing never move the cursor mid-edit.
+    LaunchedEffect(name) {
+        if (nameTextFieldState.text.toString() != name) {
+            nameTextFieldState.setTextAndPlaceCursorAtEnd(name)
+        }
+    }
+    val currentName by rememberUpdatedState(name)
+    LaunchedEffect(nameTextFieldState) {
+        snapshotFlow { nameTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentName) {
+                    updateName(text)
+                }
+            }
+    }
+
+    val instructionsText = instructions.joinToString(separator = "\n") { it }
+    val instructionsTextFieldState = rememberTextFieldState(
+        initialText = instructionsText
+    )
+    LaunchedEffect(instructionsText) {
+        if (instructionsTextFieldState.text.toString() != instructionsText) {
+            instructionsTextFieldState.setTextAndPlaceCursorAtEnd(instructionsText)
+        }
+    }
+    val currentInstructionsText by rememberUpdatedState(instructionsText)
+    LaunchedEffect(instructionsTextFieldState) {
+        snapshotFlow { instructionsTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentInstructionsText) {
+                    updateInstructions(text)
+                }
+            }
     }
 
     LibreFitScaffold(
@@ -215,9 +259,8 @@ private fun SharedTransitionScope.EditExerciseScreenContent(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     OutlinedTextField(
-                        value = name,
+                        state = nameTextFieldState,
                         placeholder = { Text(text = stringResource(R.string.name)) },
-                        onValueChange = updateName,
                         shape = MaterialTheme.shapes.largeIncreased,
                         modifier = Modifier.weight(1f),
                         isError = name.isEmpty()
@@ -297,9 +340,8 @@ private fun SharedTransitionScope.EditExerciseScreenContent(
             }
             item {
                 OutlinedTextField(
-                    value = instructions.joinToString(separator = "\n") { it },
+                    state = instructionsTextFieldState,
                     placeholder = { Text(text = stringResource(R.string.instructions)) },
-                    onValueChange = updateInstructions,
                     shape = MaterialTheme.shapes.largeIncreased,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -308,7 +350,6 @@ private fun SharedTransitionScope.EditExerciseScreenContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RowScope.EditExercisePropertyItem(
     label: String,
@@ -319,6 +360,20 @@ private fun RowScope.EditExercisePropertyItem(
     var expanded by remember { mutableStateOf(false) }
 
     val resources = LocalResources.current
+
+    val valuesText = if (values.isEmpty() || values.all { it == null }) {
+        ""
+    } else {
+        values.joinToString { value ->
+            resources.getString(exerciseEnumToStringId(value))
+        }
+    }
+    val valuesTextFieldState = rememberTextFieldState(initialText = valuesText)
+    LaunchedEffect(valuesText) {
+        if (valuesTextFieldState.text.toString() != valuesText) {
+            valuesTextFieldState.setTextAndPlaceCursorAtEnd(valuesText)
+        }
+    }
 
     Column(
         modifier = Modifier.weight(1f),
@@ -332,15 +387,8 @@ private fun RowScope.EditExercisePropertyItem(
             OutlinedTextField(
                 shape = MaterialTheme.shapes.largeIncreased,
                 readOnly = true,
-                value = if (values.isEmpty() || values.all { it == null }) {
-                    ""
-                } else {
-                    values.joinToString { value ->
-                        resources.getString(exerciseEnumToStringId(value))
-                    }
-                },
-                onValueChange = {},
-                singleLine = true,
+                state = valuesTextFieldState,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 trailingIcon = {
                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                 },

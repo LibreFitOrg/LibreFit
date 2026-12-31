@@ -13,7 +13,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -58,6 +57,7 @@ import org.koin.androidx.compose.koinViewModel
 import org.librefit.R
 import org.librefit.enums.userPreferences.DialogPreference
 import org.librefit.enums.userPreferences.Language
+import org.librefit.enums.userPreferences.RoutineUpdateMode
 import org.librefit.enums.userPreferences.ThemeMode
 import org.librefit.enums.userPreferences.UnitSystem
 import org.librefit.ui.components.HeadlineText
@@ -69,7 +69,6 @@ import org.librefit.ui.theme.LibreFitTheme
 import org.librefit.util.Formatter
 import kotlin.random.Random
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
@@ -78,6 +77,8 @@ fun SettingsScreen(
 ) {
     val isImporting by viewModel.isImporting.collectAsStateWithLifecycle()
     val dialogMessage by viewModel.dialogMessage.collectAsStateWithLifecycle()
+    val routineUpdateMode by viewModel.routineUpdateMode.collectAsStateWithLifecycle()
+
     val unitSystem by viewModel.unitSystem.collectAsStateWithLifecycle()
 
     val selectedLanguage by viewModel.language.collectAsStateWithLifecycle()
@@ -176,6 +177,7 @@ fun SettingsScreen(
         isWorkoutHeaderSticky = isWorkoutHeaderSticky,
         dismissScrollWheelInputAutomatically = dismissScrollWheelInputAutomatically,
         unitSystem = unitSystem,
+        routineUpdateMode = routineUpdateMode,
         updatePreferences = viewModel::updatePreferences,
         onMaterialModeChange = viewModel::saveMaterialMode,
         onKeepWorkoutScreenOnChange = viewModel::saveWorkoutScreenOn,
@@ -223,6 +225,7 @@ private fun SettingsScreenContent(
     showExercisesImages: Boolean?,
     dismissScrollWheelInputAutomatically: Boolean,
     unitSystem: UnitSystem,
+    routineUpdateMode: RoutineUpdateMode,
     updatePreferences: (List<DialogPreference>) -> Unit,
     onMaterialModeChange: (Boolean) -> Unit,
     onKeepWorkoutScreenOnChange: (Boolean) -> Unit,
@@ -364,6 +367,17 @@ private fun SettingsScreenContent(
 
             item {
                 SettingItem(
+                    onClick = { updatePreferences(RoutineUpdateMode.entries) },
+                    icon = painterResource(R.drawable.ic_refresh),
+                    settingName = stringResource(id = R.string.update_routine_after_workout),
+                    settingDesc = stringResource(
+                        id = Formatter.preferenceToStringId(routineUpdateMode)
+                    )
+                )
+            }
+
+            item {
+                SettingItem(
                     isChecked = useScrollWheelForInput,
                     onClick = { onUseScrollWheelForInputChange(!useScrollWheelForInput) },
                     icon = painterResource(R.drawable.ic_scroll_vertical),
@@ -413,7 +427,6 @@ private fun SettingsScreenContent(
 }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingItem(
     onClick: () -> Unit,
@@ -475,7 +488,6 @@ private fun SettingItem(
 }
 
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Preview
 @Composable
 fun SettingsScreenPreview() {
@@ -505,6 +517,7 @@ fun SettingsScreenPreview() {
             showExercisesImages = displayExercisesImages,
             dismissScrollWheelInputAutomatically = dismissScrollWheelInputAutomatically,
             unitSystem = UnitSystem.entries.random(),
+            routineUpdateMode = RoutineUpdateMode.entries.random(),
             onMaterialModeChange = { materialModeOn = it },
             onKeepWorkoutScreenOnChange = { keepWorkoutScreenOn = it },
             onRestTimerSoundOnChange = { restTimerSoundOn = it },

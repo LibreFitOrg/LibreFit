@@ -11,7 +11,6 @@ package org.librefit.ui.screens.editWorkout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,18 +18,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -42,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.librefit.R
@@ -68,7 +75,6 @@ import org.librefit.ui.theme.LibreFitTheme
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.EditWorkoutScreen(
     sharedViewModel: SharedViewModel,
@@ -152,7 +158,6 @@ fun SharedTransitionScope.EditWorkoutScreen(
 
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.EditWorkoutScreenContent(
     onNavigateBack: () -> Unit,
@@ -229,6 +234,16 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
 
     var isReorderingEnabled by rememberSaveable { mutableStateOf(false) }
 
+    // True while any card's collapse/expand size transition is actually running
+    // (reported by ExerciseCard via MutableTransitionState.isIdle, no timers). During
+    // this window the items move only because their height changes, so their placement
+    // animation must be disabled to avoid it fighting the height animation and making
+    // off-screen items replay stale placement animations when they enter the viewport.
+    // Outside this window (e.g. while actually dragging) the placement animation stays
+    // on so items smoothly slide aside during reorder swaps.
+    var transitioningCardIds by remember { mutableStateOf(setOf<Long>()) }
+    val isSizeTransitioning = transitioningCardIds.isNotEmpty()
+
     val reorderableLazyListState = rememberReorderableLazyListState(lazyListState) { from, to ->
         // Get IDs from the dragged keys
         val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
@@ -242,6 +257,42 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
             moveExercise(fromIndex, toIndex)
             hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         }
+    }
+
+    val titleTextFieldState = rememberTextFieldState(initialText = workout.title)
+    // External writes (async load) must reach the buffer; compare against the current
+    // text so self-writes from typing never move the cursor mid-edit.
+    LaunchedEffect(workout.title) {
+        if (titleTextFieldState.text.toString() != workout.title) {
+            titleTextFieldState.setTextAndPlaceCursorAtEnd(workout.title)
+        }
+    }
+    val currentWorkoutTitle by rememberUpdatedState(workout.title)
+    LaunchedEffect(titleTextFieldState) {
+        snapshotFlow { titleTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutTitle) {
+                    updateTitle(text)
+                }
+            }
+    }
+
+    val notesTextFieldState = rememberTextFieldState(initialText = workout.notes)
+    LaunchedEffect(workout.notes) {
+        if (notesTextFieldState.text.toString() != workout.notes) {
+            notesTextFieldState.setTextAndPlaceCursorAtEnd(workout.notes)
+        }
+    }
+    val currentWorkoutNotes by rememberUpdatedState(workout.notes)
+    LaunchedEffect(notesTextFieldState) {
+        snapshotFlow { notesTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutNotes) {
+                    updateNotes(text)
+                }
+            }
     }
 
     LibreFitScaffold(
@@ -271,7 +322,7 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
             if (typeOfEdit == false) stringResource(R.string.done)
             else stringResource(R.string.save)
         ),
-        actionsEnabled = persistentListOf(!isTitleEmpty && !isTitleTooLong && if (typeOfEdit != false) true else exercisesWithSets.isNotEmpty()),
+        actionsEnabled = persistentListOf(!isTitleEmpty && !isTitleTooLong && (typeOfEdit != false || exercisesWithSets.isNotEmpty())),
         fabIcon = painterResource(R.drawable.ic_add),
         fabAction = onNavigateToAddExercises,
         fabDescription = stringResource(R.string.add_exercise),
@@ -281,12 +332,9 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.title,
+                    state = titleTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    onValueChange = { newTitle ->
-                        updateTitle(newTitle)
-                    },
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     trailingIcon = {
                         if (isTitleTooLong || isTitleEmpty) {
                             Icon(
@@ -313,11 +361,8 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.notes,
+                    state = notesTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    onValueChange = { newNotes ->
-                        updateNotes(newNotes)
-                    },
                     label = { Text(text = stringResource(id = R.string.notes)) },
                 )
             }
@@ -343,16 +388,33 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
                     items = exercisesWithSets,
                     key = { _, e -> e.exercise.id }
                 ) { _, exerciseWithSets ->
-                    ReorderableItem(reorderableLazyListState, key = exerciseWithSets.exercise.id) { isDragging ->
-
+                    ReorderableItem(
+                        reorderableLazyListState,
+                        key = exerciseWithSets.exercise.id,
+                        // Disable the placement animation only while the cards' height is
+                        // transitioning (collapse/expand); keep it while dragging so items
+                        // smoothly slide aside when swaps happen.
+                        animateItemModifier = if (isSizeTransitioning)
+                            Modifier.animateItem(placementSpec = null) else Modifier.animateItem()
+                    ) {
                         val interactionSource = remember { MutableInteractionSource() }
+                        // Safety net: if this card leaves composition mid-transition (deleted,
+                        // scrolled out of the viewport, screen popped), its ExerciseCard
+                        // LaunchedEffect is cancelled before it can report the transition end,
+                        // which would leave the ID in transitioningCardIds forever and keep
+                        // placement animation disabled for every item. Removing the ID on
+                        // disposal is idempotent (minus of an absent element is a no-op).
+                        DisposableEffect(exerciseWithSets.exercise.id) {
+                            onDispose {
+                                transitioningCardIds -= exerciseWithSets.exercise.id
+                            }
+                        }
                         ExerciseCard(
-                            modifier = Modifier.animateItem(),
                             animatedVisibilityScope = animatedVisibilityScope,
                             exerciseWithSets = exerciseWithSets,
                             workout = typeOfEdit == false,
                             addSet = addSetToExercise,
-                            isDragging = isDragging,
+                            interactionSource = interactionSource,
                             useScrollWheelForInput = useScrollWheelForInput,
                             showExercisesImages = showExercisesImages,
                             dismissScrollWheelInputAutomatically = dismissInputAutomatically,
@@ -380,7 +442,14 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
                             updateSetReps = updateSetReps,
                             updateSetLoad = updateSetLoad,
                             updateSetCompleted = updateSetCompleted,
-                            saveDefaultBarWeight = saveDefaultBarWeight
+                            saveDefaultBarWeight = saveDefaultBarWeight,
+                            onSizeTransitionChange = { isTransitioning ->
+                                transitioningCardIds = if (isTransitioning) {
+                                    transitioningCardIds + exerciseWithSets.exercise.id
+                                } else {
+                                    transitioningCardIds - exerciseWithSets.exercise.id
+                                }
+                            }
                         )
                     }
                 }
@@ -389,7 +458,6 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Preview(device = "id:medium_phone")
 @Composable
 private fun EditWorkoutScreenPreview() {

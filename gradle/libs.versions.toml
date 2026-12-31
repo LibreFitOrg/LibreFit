@@ -1,37 +1,37 @@
 [versions]
-agp = "9.4.0"
-datastore = "1.2.1"
-kotlin = "2.4.20"
+agp = "9.5.3"
+datastore = "1.3.0"
+kotlin = "2.5.0"
 espressoCore = "3.7.0"
-composeBom = "2026.09.00"
+composeBom = "2026.12.00"
 roomVersion = "2.8.5"
 appcompat = "1.8.0"
-ksp = "2.3.6"
+ksp = "2.3.15"
 lottieCompose = "6.7.1"
 coreSplashscreen = "1.2.0"
-composeM3 = "3.3.1"
-aboutLibraries = "15.2.0"
-aboutlibrariesComposeM3 = "15.2.0"
+composeM3 = "3.4.0"
+aboutLibraries = "15.3.0"
+aboutlibrariesComposeM3 = "15.3.0"
 kotlinxCoroutinesTest = "1.11.0"
 turbine = "1.2.1"
-mockk = "1.14.11"
+mockk = "1.14.13"
 kotlinxCollectionsImmutable = "0.5.2"
 material = "1.14.0"
-coil = "3.6.2"
+coil = "3.7.0"
 reorderable = "3.1.0"
-nav3Core = "1.1.7"
-lifecycleViewmodelNav3 = "2.11.0"
+nav3Core = "1.2.2"
+lifecycleViewmodelNav3 = "2.11.1"
 koin = "4.2.2"
 
 [libraries]
-androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.19.0" }
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version = "1.19.1" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "roomVersion" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version = "2.8.5" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "roomVersion" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version = "1.3.0" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
-androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version = "2.11.0" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version = "2.11.1" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version = "1.13.0" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom-alpha", version.ref = "composeBom" }
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
@@ -44,7 +44,7 @@ androidx-material3 = { group = "androidx.compose.material3", name = "material3" 
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "nav3Core" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "nav3Core" }
 androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycleViewmodelNav3" }
-kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.11.0" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version = "1.13.0" }
 androidx-datastore-core-android = { group = "androidx.datastore", name = "datastore-core-android", version.ref = "datastore" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 lottie-compose = { group = "com.airbnb.android", name = "lottie-compose", version.ref = "lottieCompose" }

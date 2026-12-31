@@ -388,7 +388,7 @@ fun BarbellCalculatorModalBottomSheet(
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     } else {
-                        plateBreakdown.platesPerSide.forEach { (plate, count) ->
+                        plateBreakdown.platesPerSide.forEach { [plate, count] ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -507,7 +507,7 @@ private fun PlateView(weight: Weight) {
         UnitSystem.IMPERIAL -> PlateColorsImperial
     }
     val color = colors.entries
-        .firstOrNull { (plateValue, _) -> abs(plateValue - weightValue) < 0.01 }
+        .firstOrNull { [plateValue, _] -> abs(plateValue - weightValue) < 0.01 }
         ?.value
         ?: MaterialTheme.colorScheme.secondaryContainer
 

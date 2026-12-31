@@ -14,12 +14,10 @@ import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -38,7 +36,6 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -96,7 +92,6 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.random.Random
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.HomeScreen(
     onNavigateToInfoWorkout: (Long) -> Unit,
@@ -109,14 +104,10 @@ fun SharedTransitionScope.HomeScreen(
     val context = LocalContext.current
     var hasNotificationPermission by remember {
         mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            }
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -168,7 +159,6 @@ fun SharedTransitionScope.HomeScreen(
     )
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SharedTransitionScope.HomeScreenContent(
     onNavigateToInfoWorkout: (Long) -> Unit,
@@ -352,11 +342,7 @@ private fun SharedTransitionScope.HomeScreenContent(
         }
 
         itemsIndexed(routines, key = { _, e -> e.id }) { _, routine ->
-            ReorderableItem(reorderableLazyListState, key = routine.id) { isDragging ->
-                val elevation by animateDpAsState(
-                    targetValue = if (isDragging) 10.dp else 0.dp,
-                    label = "drag_elevation"
-                )
+            ReorderableItem(reorderableLazyListState, key = routine.id) {
                 val interactionSource = remember { MutableInteractionSource() }
 
                 ElevatedCard(
@@ -368,10 +354,6 @@ private fun SharedTransitionScope.HomeScreenContent(
                         .sharedBounds(
                             sharedContentState = rememberSharedContentState(routine.id),
                             animatedVisibilityScope = animatedVisibilityScope
-                        )
-                        .shadow(
-                            elevation = elevation,
-                            shape = MaterialTheme.shapes.extraLarge
                         )
                 ) {
                     Column(
@@ -495,7 +477,6 @@ private fun SharedTransitionScope.HomeScreenContent(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Preview(device = "id:medium_phone", locale = "en")
 @Composable
 fun HomeScreenPreview() {

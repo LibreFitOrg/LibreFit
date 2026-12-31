@@ -41,13 +41,16 @@
     <string name="url_website" translatable="false">https://librefit.org</string>
     <string name="contributors">Contributors</string>
     <string name="url_IamDg" translatable="false">https://github.com/IamDg</string>
+    <string name="IamDg" translatable="false">IamDg</string>
     <string name="founder">Founder</string>
     <string name="translators">Translators</string>
     <string name="contributed_to">Contributed to: </string>
+    <string name="contributed_to_language">Contributed to: %1$s</string>
     <string name="view_online_version">View online version</string>
     <string name="url_gpl3" translatable="false">https://www.gnu.org/licenses/gpl-3.0.en.html#license-text</string>
     <string name="github" translatable="false">GitHub</string>
     <string name="version">Version</string>
+    <string name="version_name">Version: %1$s</string>
     <string name="dependencies">Dependencies</string>
     <string name="lets_build_it_together">Let\'s build it together</string>
     <string name="tutorial_desc">Learn how to create routines and track your workouts.</string>
@@ -148,6 +151,11 @@
     <string name="Rajesh_Ranmara" translatable="false">Rajesh Ranmara</string>
     <string name="alexis_charp" translatable="false">alexischarp</string>
     <string name="url_alexis_charp" translatable="false">https://github.com/alexischarp</string>
+    <string name="allddd" translatable="false">allddd</string>
+    <string name="url_allddd" translatable="false">https://github.com/allddd</string>
+    <string name="vinxa" translatable="false">vinxa</string>
+    <string name="url_vinxa" translatable="false">https://github.com/vinxa</string>
+    <string name="N4ü" translatable="false">N4ü</string>
 
 
     <!--Before saving screen-->
@@ -163,6 +171,8 @@
     <string name="creation_date">Creation date</string>
     <string name="label_when">When</string>
     <string name="select_date">Select date</string>
+    <string name="update_routine_question">Update routine?</string>
+    <string name="update_routine_text">The linked routine will be updated with the values of the completed sets of this workout, so you will find them the next time you start it.</string>
 
     <!--Edit exercise screen-->
     <string name="create_exercise">Create exercise</string>
@@ -347,6 +357,10 @@
     <string name="show_images">Show images</string>
     <string name="hide_images_desc">Images of exercises will be hidden</string>
     <string name="show_images_desc">Images of exercises will be shown</string>
+    <string name="update_routine_after_workout">Update routine after workout</string>
+    <string name="dont_update">Don\'t update</string>
+    <string name="always_update">Always update</string>
+    <string name="always_ask">Always ask</string>
     <string name="settings_location">Location</string>
     <string name="unit_system">Unit system</string>
     <string name="metric">Metric</string>
@@ -524,6 +538,7 @@
     <string name="any">Any</string>
     <string name="checkbox">Checkbox</string>
     <string name="show_only_custom_exercises">Show only custom exercises</string>
+    <string name="custom_only">Custom only</string>
 
 
     <!--Notification and channels-->

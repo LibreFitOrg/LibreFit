@@ -10,7 +10,6 @@ package org.librefit.ui.screens.beforeSaving
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.clickable
@@ -27,8 +26,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -57,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.librefit.R
@@ -64,6 +63,7 @@ import org.librefit.enums.InfoMode
 import org.librefit.enums.SetMode
 import org.librefit.enums.exercise.Category
 import org.librefit.enums.exercise.Equipment
+import org.librefit.enums.userPreferences.RoutineUpdateMode
 import org.librefit.enums.userPreferences.ThemeMode
 import org.librefit.models.Weight
 import org.librefit.nav.Route
@@ -89,7 +89,6 @@ import org.librefit.util.textFieldTransformations.TimeInputTransformation
 import org.librefit.util.textFieldTransformations.TimeOutputTransformation
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.BeforeSavingScreen(
     onNavigateBack: () -> Unit,
@@ -111,6 +110,8 @@ fun SharedTransitionScope.BeforeSavingScreen(
     val useScrollWheelForInput by viewModel.useScrollWheelForInput.collectAsStateWithLifecycle()
 
     val dismissScrollWheelInputAutomatically by viewModel.dismissScrollWheelInputAutomatically.collectAsStateWithLifecycle()
+
+    val routineUpdateMode by viewModel.routineUpdateMode.collectAsStateWithLifecycle()
 
 
     val showUnlikeRoutineDialog = remember { mutableStateOf(false) }
@@ -173,6 +174,27 @@ fun SharedTransitionScope.BeforeSavingScreen(
     }
 
 
+    val showUpdateRoutineDialog = remember { mutableStateOf(false) }
+
+    if (showUpdateRoutineDialog.value) {
+        ConfirmDialog(
+            title = stringResource(R.string.update_routine_question),
+            text = stringResource(R.string.update_routine_text),
+            dismissText = stringResource(R.string.dont_update),
+            onConfirm = {
+                viewModel.saveExercisesWithWorkout(updateRoutine = true)
+                showUpdateRoutineDialog.value = false
+                onNavigateToSuccessScreen()
+            },
+            onDismiss = {
+                viewModel.saveExercisesWithWorkout(updateRoutine = false)
+                showUpdateRoutineDialog.value = false
+                onNavigateToSuccessScreen()
+            }
+        )
+    }
+
+
     BeforeSavingScreenContent(
         onNavigateBack = onNavigateBack,
         onNavigateToInfoWorkout = onNavigateToInfoWorkout,
@@ -185,19 +207,24 @@ fun SharedTransitionScope.BeforeSavingScreen(
         volumeExercises = volume,
         animatedVisibilityScope = animatedVisibilityScope,
         useScrollWheelForInput = useScrollWheelForInput,
+        askToUpdateRoutine = routineUpdateMode == RoutineUpdateMode.ASK && routine.title != "",
         isTitleTooLong = viewModel.isTitleTooLong(),
         isTitleEmpty = viewModel.isTitleEmpty(),
         updateWorkoutTitle = viewModel::updateWorkoutTitle,
         updateWorkoutNotes = viewModel::updateWorkoutNotes,
-        saveExercisesWithWorkout = viewModel::saveExercisesWithWorkout,
+        saveExercisesWithWorkout = {
+            viewModel.saveExercisesWithWorkout(
+                updateRoutine = routineUpdateMode == RoutineUpdateMode.ALWAYS
+            )
+        },
         setTimeElapsed = viewModel::setTimeElapsed,
         onInputModalBottomSheetRequest = {
             inputModalBottomSheetState = it
-        }
+        },
+        showUpdateRoutineDialog = { showUpdateRoutineDialog.value = true }
     )
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SharedTransitionScope.BeforeSavingScreenContent(
     onNavigateBack: () -> Unit,
@@ -213,11 +240,13 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
     isTitleEmpty: Boolean,
     animatedVisibilityScope: AnimatedVisibilityScope,
     useScrollWheelForInput: Boolean,
+    askToUpdateRoutine: Boolean,
     updateWorkoutTitle: (String) -> Unit,
     updateWorkoutNotes: (String) -> Unit,
     saveExercisesWithWorkout: () -> Unit,
     setTimeElapsed: (Int) -> Unit,
     onInputModalBottomSheetRequest: (InputModalBottomSheetState) -> Unit,
+    showUpdateRoutineDialog: () -> Unit,
 ) {
     val timeTextFieldState = rememberTextFieldState(
         initialText = Formatter.formatTime(workout.timeElapsed).filter { it != ':' }
@@ -251,12 +280,93 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
         }
     }
 
+    val titleTextFieldState = rememberTextFieldState(initialText = workout.title)
+    // External writes (async load) must reach the buffer; compare against the current
+    // text so self-writes from typing never move the cursor mid-edit.
+    LaunchedEffect(workout.title) {
+        if (titleTextFieldState.text.toString() != workout.title) {
+            titleTextFieldState.setTextAndPlaceCursorAtEnd(workout.title)
+        }
+    }
+    val currentWorkoutTitle by rememberUpdatedState(workout.title)
+    LaunchedEffect(titleTextFieldState) {
+        snapshotFlow { titleTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutTitle) {
+                    updateWorkoutTitle(text)
+                }
+            }
+    }
+
+    val notesTextFieldState = rememberTextFieldState(initialText = workout.notes)
+    LaunchedEffect(workout.notes) {
+        if (notesTextFieldState.text.toString() != workout.notes) {
+            notesTextFieldState.setTextAndPlaceCursorAtEnd(workout.notes)
+        }
+    }
+    val currentWorkoutNotes by rememberUpdatedState(workout.notes)
+    LaunchedEffect(notesTextFieldState) {
+        snapshotFlow { notesTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutNotes) {
+                    updateWorkoutNotes(text)
+                }
+            }
+    }
+
+    val completedDateText = Formatter.getShortDateFromLocalDate(workout.completed)
+    val completedDateTextFieldState = rememberTextFieldState(initialText = completedDateText)
+    LaunchedEffect(completedDateText) {
+        if (completedDateTextFieldState.text.toString() != completedDateText) {
+            completedDateTextFieldState.setTextAndPlaceCursorAtEnd(completedDateText)
+        }
+    }
+
+    val volumeText = volumeExercises.doubleValueAsString()
+    val volumeTextFieldState = rememberTextFieldState(initialText = volumeText)
+    LaunchedEffect(volumeText) {
+        if (volumeTextFieldState.text.toString() != volumeText) {
+            volumeTextFieldState.setTextAndPlaceCursorAtEnd(volumeText)
+        }
+    }
+
+    val exercisesCountText = "${exercises.size}"
+    val exercisesCountTextFieldState = rememberTextFieldState(initialText = exercisesCountText)
+    LaunchedEffect(exercisesCountText) {
+        if (exercisesCountTextFieldState.text.toString() != exercisesCountText) {
+            exercisesCountTextFieldState.setTextAndPlaceCursorAtEnd(exercisesCountText)
+        }
+    }
+
+    val totalSetsText = "${exercises.sumOf { it.sets.size }}"
+    val totalSetsTextFieldState = rememberTextFieldState(initialText = totalSetsText)
+    LaunchedEffect(totalSetsText) {
+        if (totalSetsTextFieldState.text.toString() != totalSetsText) {
+            totalSetsTextFieldState.setTextAndPlaceCursorAtEnd(totalSetsText)
+        }
+    }
+
+    val completedSetsText =
+        "${exercises.sumOf { exercise -> exercise.sets.filter { it.completed }.size }}"
+    val completedSetsTextFieldState = rememberTextFieldState(initialText = completedSetsText)
+    LaunchedEffect(completedSetsText) {
+        if (completedSetsTextFieldState.text.toString() != completedSetsText) {
+            completedSetsTextFieldState.setTextAndPlaceCursorAtEnd(completedSetsText)
+        }
+    }
+
     LibreFitScaffold(
         title = AnnotatedString(stringResource(R.string.overview)),
         navigateBack = onNavigateBack,
         actions = persistentListOf({
-            saveExercisesWithWorkout()
-            onNavigateToSuccessScreen()
+            if (askToUpdateRoutine) {
+                showUpdateRoutineDialog()
+            } else {
+                saveExercisesWithWorkout()
+                onNavigateToSuccessScreen()
+            }
         }),
         actionsDescription = persistentListOf(stringResource(R.string.save)),
         actionsEnabled = persistentListOf(!isTitleEmpty && !isTitleTooLong)
@@ -265,10 +375,9 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.title,
+                    state = titleTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    onValueChange = updateWorkoutTitle,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     trailingIcon = {
                         if (isTitleEmpty || isTitleTooLong) {
                             Icon(
@@ -295,9 +404,8 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.notes,
+                    state = notesTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    onValueChange = updateWorkoutNotes,
                     label = { Text(text = stringResource(id = R.string.notes)) },
                 )
             }
@@ -346,8 +454,8 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = Formatter.getShortDateFromLocalDate(workout.completed),
-                        onValueChange = {},
+                        state = completedDateTextFieldState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         label = { Text(stringResource(R.string.label_when)) },
                         readOnly = true,
                         trailingIcon = {
@@ -370,21 +478,19 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = volumeExercises.doubleValueAsString(),
+                        state = volumeTextFieldState,
                         label = { Text(stringResource(R.string.volume)) },
                         suffix = { Text(autoUnitSuffix()) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = "${exercises.size}",
+                        state = exercisesCountTextFieldState,
                         label = { Text(stringResource(R.string.exercises)) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                 }
             }
@@ -397,24 +503,18 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = "${exercises.sumOf { it.sets.size }}",
+                        state = totalSetsTextFieldState,
                         label = { Text(stringResource(R.string.total_sets)) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = "${
-                            exercises.sumOf { exercise ->
-                                exercise.sets.filter { it.completed }.size
-                            }
-                        }",
+                        state = completedSetsTextFieldState,
                         label = { Text(stringResource(R.string.completed_sets)) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                 }
             }
@@ -528,7 +628,6 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Preview(device = "id:medium_phone")
 @Composable
 private fun BeforeSavingScreenPreview() {
@@ -633,12 +732,14 @@ private fun BeforeSavingScreenPreview() {
                     isTitleTooLong = false,
                     isTitleEmpty = false,
                     useScrollWheelForInput = true,
+                    askToUpdateRoutine = false,
                     updateWorkoutTitle = {},
                     updateWorkoutNotes = {},
                     saveExercisesWithWorkout = {},
                     setTimeElapsed = {},
                     animatedVisibilityScope = this,
-                    onInputModalBottomSheetRequest = {}
+                    onInputModalBottomSheetRequest = {},
+                    showUpdateRoutineDialog = {}
                 )
             }
         }
