@@ -457,6 +457,18 @@ class WorkoutScreenViewModel(
     private var initialRestTime = 1
     private var isFocused = true
 
+    /**
+     * One-way latch set when the workout service is explicitly stopped (Back).
+     *
+     * Navigating back disposes the screen, which fires
+     * `onPauseOrDispose { updateFocus(false) }` *after* [stopWorkoutService].
+     * Without this latch that dispose callback would resurrect the just-stopped
+     * service (previously via `startForegroundService()`, crashing with
+     * `ForegroundServiceDidNotStartInTimeException`). Forward navigation does
+     * not set the latch, so the running service still learns it lost focus.
+     */
+    private var isServiceStopped = false
+
 
     init {
         workoutServiceManager.startStopwatch()
@@ -489,10 +501,16 @@ class WorkoutScreenViewModel(
     /**
      * It ensures that [WorkoutService] sends an alert notification only when the app is not focused
      * so only when [isFocused] is `false`
+     *
+     * The local [isFocused] flag always updates (it also gates the rest-timer
+     * sound and DB sync below); only the service call is suppressed once the
+     * service has been stopped via [stopWorkoutService].
      */
     fun updateFocus(isFocused: Boolean) {
         this.isFocused = isFocused
-        workoutServiceManager.updateFocus(isFocused)
+        if (!isServiceStopped) {
+            workoutServiceManager.updateFocus(isFocused)
+        }
     }
 
 
@@ -514,6 +532,7 @@ class WorkoutScreenViewModel(
         )
 
     fun stopWorkoutService() {
+        isServiceStopped = true
         workoutServiceManager.stopService()
     }
 
