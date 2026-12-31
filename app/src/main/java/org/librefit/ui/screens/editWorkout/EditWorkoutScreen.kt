@@ -396,8 +396,7 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
                         // smoothly slide aside when swaps happen.
                         animateItemModifier = if (isSizeTransitioning)
                             Modifier.animateItem(placementSpec = null) else Modifier.animateItem()
-                    ) { isDragging ->
-
+                    ) {
                         val interactionSource = remember { MutableInteractionSource() }
                         // Safety net: if this card leaves composition mid-transition (deleted,
                         // scrolled out of the viewport, screen popped), its ExerciseCard
@@ -415,7 +414,7 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
                             exerciseWithSets = exerciseWithSets,
                             workout = typeOfEdit == false,
                             addSet = addSetToExercise,
-                            isDragging = isDragging,
+                            interactionSource = interactionSource,
                             useScrollWheelForInput = useScrollWheelForInput,
                             showExercisesImages = showExercisesImages,
                             dismissScrollWheelInputAutomatically = dismissInputAutomatically,

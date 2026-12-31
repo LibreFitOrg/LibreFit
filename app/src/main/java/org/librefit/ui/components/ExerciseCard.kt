@@ -16,9 +16,9 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,7 +80,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -152,7 +151,12 @@ import kotlin.time.Duration.Companion.seconds
  * @param isCollapsed When `true`, the card collapses its editable body to provide clearer reorder feedback. So it's true only when reordering one of exercises in the list.
  * @param dragHandleModifier Modifier applied to the optional drag handle.
  * @param onReorderRequest A lambda triggered when the `reorder` option from dropdown menu is pressed.
- * @param isDragging when `true`, it applies a shadow to further emphasize with a shadow that the card is dragged.
+ * @param interactionSource Optional [MutableInteractionSource] shared with the host's
+ * `draggableHandle`, which emits `DragInteraction.Start` while this card is dragged. Forwarded
+ * to the card so Material 3 animates the token dragged elevation (1.dp → 8.dp); `null` keeps
+ * the card at its rest elevation (e.g. previews). Click handling is a no-op: every control
+ * inside the card is independently clickable, and `enabled` must stay `true` even while
+ * collapsed so the card never resolves disabled colors during reorder.
  * @param useScrollWheelForInput If `true`, [InputModalBottomSheet] appears instead of keyboard
  * @param dismissScrollWheelInputAutomatically If both this and [useScrollWheelForInput] are `true`, the [InputModalBottomSheet] will be dismissed automatically after first edit.
  * @param showExercisesImages If `true`, it shows image of exercise
@@ -213,7 +217,7 @@ fun SharedTransitionScope.ExerciseCard(
     onDelete: (Long) -> Unit,
     isCollapsed: Boolean = false,
     dragHandleModifier: Modifier = Modifier,
-    isDragging: Boolean,
+    interactionSource: MutableInteractionSource? = null,
     useScrollWheelForInput: Boolean,
     dismissScrollWheelInputAutomatically: Boolean,
     showExercisesImages: Boolean?,
@@ -234,11 +238,6 @@ fun SharedTransitionScope.ExerciseCard(
     onSizeTransitionChange: (Boolean) -> Unit = {},
 ) {
     val unit = autoUnitSuffix()
-
-    val elevation by animateDpAsState(
-        targetValue = if (isDragging) 10.dp else 0.dp,
-        label = "drag_elevation"
-    )
 
     var showMenu by rememberSaveable { mutableStateOf(false) }
 
@@ -267,11 +266,11 @@ fun SharedTransitionScope.ExerciseCard(
 
     val shape = MaterialTheme.shapes.extraLarge
     ElevatedCard(
-        modifier = modifier.shadow(
-            elevation = elevation,
-            shape = shape
-        ),
-        shape = shape
+        onClick = {},
+        interactionSource = interactionSource,
+        modifier = modifier,
+        shape = shape,
+        elevation = CardDefaults.elevatedCardElevation(),
     ) {
         Column(
             modifier = Modifier
@@ -1367,7 +1366,6 @@ private fun ExerciseCardPreview() {
                     idSetWithRunningStopwatch = currentIdSetWithRunningSet.value,
                     updateIdSetWithRunningStopwatch = { currentIdSetWithRunningSet.value = it },
                     workout = true,
-                    isDragging = false,
                     useScrollWheelForInput = false,
                     dismissScrollWheelInputAutomatically = false,
                     showExercisesImages = false,
@@ -1443,6 +1441,7 @@ private fun ExerciseCardStaticPreview(
     setMode: SetMode,
     previousPerformances: List<PreviousPerformanceSet>?,
     workout: Boolean = true,
+    dragged: Boolean = false,
 ) {
     val exerciseWithSets = UiExerciseWithSets(
         exercise = UiExercise(
@@ -1457,6 +1456,12 @@ private fun ExerciseCardStaticPreview(
             equipment = Equipment.BARBELL
         )
     )
+    val dragInteractionSource = remember { MutableInteractionSource() }
+    if (dragged) {
+        LaunchedEffect(dragInteractionSource) {
+            dragInteractionSource.emit(DragInteraction.Start())
+        }
+    }
     LibreFitTheme(dynamicColor = true, themeMode = ThemeMode.DARK) {
         SharedTransitionLayout {
             AnimatedVisibility(visible = true) {
@@ -1465,7 +1470,7 @@ private fun ExerciseCardStaticPreview(
                     exerciseWithSets = exerciseWithSets,
                     previousPerformances = previousPerformances,
                     workout = workout,
-                    isDragging = false,
+                    interactionSource = if (dragged) dragInteractionSource else null,
                     useScrollWheelForInput = false,
                     dismissScrollWheelInputAutomatically = false,
                     showExercisesImages = false,
@@ -1546,5 +1551,21 @@ private fun ExerciseCardNoPreviousPreview() {
     ExerciseCardStaticPreview(
         setMode = SetMode.LOAD,
         previousPerformances = null,
+    )
+}
+
+@Preview(
+    name = "Load dragged elevation (360dp)",
+    widthDp = 360,
+    wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE
+)
+@Composable
+private fun ExerciseCardDraggedPreview() {
+    // Emits DragInteraction.Start into the card's interactionSource so the
+    // preview renders the Material 3 dragged elevation (8.dp).
+    ExerciseCardStaticPreview(
+        setMode = SetMode.LOAD,
+        previousPerformances = null,
+        dragged = true,
     )
 }

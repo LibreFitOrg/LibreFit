@@ -18,7 +18,6 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColor
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -54,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -344,11 +342,7 @@ private fun SharedTransitionScope.HomeScreenContent(
         }
 
         itemsIndexed(routines, key = { _, e -> e.id }) { _, routine ->
-            ReorderableItem(reorderableLazyListState, key = routine.id) { isDragging ->
-                val elevation by animateDpAsState(
-                    targetValue = if (isDragging) 10.dp else 0.dp,
-                    label = "drag_elevation"
-                )
+            ReorderableItem(reorderableLazyListState, key = routine.id) {
                 val interactionSource = remember { MutableInteractionSource() }
 
                 ElevatedCard(
@@ -360,10 +354,6 @@ private fun SharedTransitionScope.HomeScreenContent(
                         .sharedBounds(
                             sharedContentState = rememberSharedContentState(routine.id),
                             animatedVisibilityScope = animatedVisibilityScope
-                        )
-                        .shadow(
-                            elevation = elevation,
-                            shape = MaterialTheme.shapes.extraLarge
                         )
                 ) {
                     Column(
