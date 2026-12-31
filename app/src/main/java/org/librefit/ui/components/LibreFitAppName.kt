@@ -8,7 +8,6 @@
 
 package org.librefit.ui.components
 
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,7 +26,6 @@ import org.librefit.R
  * The app name is assembled from two independent strings ([R.string.app_name_first_part] and
  * [R.string.app_name_second_part])
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AnnotatedString.Builder.GetAppNameInAnnotatedBuilder(style: TextStyle = MaterialTheme.typography.displaySmallEmphasized) {
     withStyle(

@@ -223,7 +223,7 @@ class WorkoutScreenViewModel(
                 if (runningSetId != null) {
                     exercises.value.flatMap { it.sets }.find { it.id == runningSetId }?.let {
                         // Launch a new coroutine for the timer and assign it to the Job.
-                        stopwatchJob = launch { startSetStopwatch(it) }
+                        stopwatchJob = this@launch.launch { startSetStopwatch(it) }
                     }
                 }
             }
@@ -313,6 +313,9 @@ class WorkoutScreenViewModel(
     }
 
     fun updateSetReps(reps: Int, id: Long) {
+        if (exercises.value.firstOrNull { e -> e.sets.any { it.id == id } }
+                ?.sets?.firstOrNull { it.id == id }?.reps == reps
+        ) return
         _exercises.update { currentExercises ->
             currentExercises.map { exercise ->
                 if (exercise.sets.any { it.id == id }) {
@@ -328,6 +331,9 @@ class WorkoutScreenViewModel(
     }
 
     fun updateSetLoad(load: Weight, id: Long) {
+        if (exercises.value.firstOrNull { e -> e.sets.any { it.id == id } }
+                ?.sets?.firstOrNull { it.id == id }?.load == load
+        ) return
         _exercises.update { currentExercises ->
             currentExercises.map { exercise ->
                 if (exercise.sets.any { it.id == id }) {
@@ -380,6 +386,7 @@ class WorkoutScreenViewModel(
     }
 
     fun updateExerciseNotes(notes: String, id: Long) {
+        if (exercises.value.firstOrNull { it.exercise.id == id }?.exercise?.notes == notes) return
         _exercises.update { currentExercises ->
             currentExercises.map { eWs ->
                 if (eWs.exercise.id == id) eWs.copy(exercise = eWs.exercise.copy(notes = notes)) else eWs
@@ -540,7 +547,7 @@ class WorkoutScreenViewModel(
             // Observe workout and exercises only, ignoring timeElapsed to avoid frequent resets
             combine(workout, exercises) { w, e -> w to e }
                 .debounce(2000.milliseconds)
-                .collect { (w, e) ->
+                .collect { [w, e] ->
                     // Do not save when user navigates away
                     if (isFocused) {
                         saveRunningWorkout(Triple(w, e, timeElapsed.value))
@@ -552,7 +559,7 @@ class WorkoutScreenViewModel(
     private val _runningWorkoutId = MutableStateFlow(0L)
     val runningWorkoutId = _runningWorkoutId.asStateFlow()
     suspend fun saveRunningWorkout(state: Triple<UiWorkout, List<UiExerciseWithSets>, Int>) {
-        val (w, e, t) = state
+        val [w, e, t] = state
         _runningWorkoutId.update { id ->
             workoutRepository.addWorkoutWithExercisesAndSets(
                 WorkoutWithExercisesAndSets(

@@ -10,7 +10,6 @@ package org.librefit.ui.screens.profile
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
@@ -32,7 +31,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -93,7 +91,6 @@ import java.time.format.FormatStyle
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.ProfileScreen(
     onNavigateToExercisesScreen: () -> Unit,
@@ -131,7 +128,6 @@ fun SharedTransitionScope.ProfileScreen(
     )
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SharedTransitionScope.ProfileScreenContent(
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -351,7 +347,6 @@ private fun SharedTransitionScope.ProfileScreenContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun StreakCard(weekStreak: Int) {
     /**
@@ -470,7 +465,6 @@ fun StreakCard(weekStreak: Int) {
 }
 
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Preview(device = "id:medium_phone", locale = "en")
 @Composable
 private fun ProfileScreenPreview() {

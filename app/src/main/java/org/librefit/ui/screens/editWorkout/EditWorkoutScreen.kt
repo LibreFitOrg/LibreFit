@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,8 +32,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -42,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.librefit.R
@@ -252,6 +259,42 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
         }
     }
 
+    val titleTextFieldState = rememberTextFieldState(initialText = workout.title)
+    // External writes (async load) must reach the buffer; compare against the current
+    // text so self-writes from typing never move the cursor mid-edit.
+    LaunchedEffect(workout.title) {
+        if (titleTextFieldState.text.toString() != workout.title) {
+            titleTextFieldState.setTextAndPlaceCursorAtEnd(workout.title)
+        }
+    }
+    val currentWorkoutTitle by rememberUpdatedState(workout.title)
+    LaunchedEffect(titleTextFieldState) {
+        snapshotFlow { titleTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutTitle) {
+                    updateTitle(text)
+                }
+            }
+    }
+
+    val notesTextFieldState = rememberTextFieldState(initialText = workout.notes)
+    LaunchedEffect(workout.notes) {
+        if (notesTextFieldState.text.toString() != workout.notes) {
+            notesTextFieldState.setTextAndPlaceCursorAtEnd(workout.notes)
+        }
+    }
+    val currentWorkoutNotes by rememberUpdatedState(workout.notes)
+    LaunchedEffect(notesTextFieldState) {
+        snapshotFlow { notesTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutNotes) {
+                    updateNotes(text)
+                }
+            }
+    }
+
     LibreFitScaffold(
         title = AnnotatedString(
             when (typeOfEdit) {
@@ -289,12 +332,9 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.title,
+                    state = titleTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    onValueChange = { newTitle ->
-                        updateTitle(newTitle)
-                    },
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     trailingIcon = {
                         if (isTitleTooLong || isTitleEmpty) {
                             Icon(
@@ -321,11 +361,8 @@ private fun SharedTransitionScope.EditWorkoutScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.notes,
+                    state = notesTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    onValueChange = { newNotes ->
-                        updateNotes(newNotes)
-                    },
                     label = { Text(text = stringResource(id = R.string.notes)) },
                 )
             }

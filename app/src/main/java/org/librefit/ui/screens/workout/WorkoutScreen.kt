@@ -316,7 +316,7 @@ private fun SharedTransitionScope.WorkoutScreenContent(
     // positioned at the top of the list, the header item scrolls naturally without lagging.
     LaunchedEffect(lazyListState, headerScrollState) {
         snapshotFlow { lazyListState.firstVisibleItemIndex to lazyListState.firstVisibleItemScrollOffset }
-            .collect { (index, offset) ->
+            .collect { [index, offset] ->
                 headerScrollState.updateScrollPosition(
                     isAtTop = index == 0,
                     firstVisibleItemScrollOffset = offset

@@ -149,11 +149,11 @@ fun PreferenceDialog(
 private fun displayOrder(preferences: List<DialogPreference>): List<DialogPreference> {
     val locale = LocalConfiguration.current.locales[0]
     val collator = remember(locale) { Collator.getInstance(locale) }
-    val (systemDefaults, others) = preferences
+    val [systemDefaults, others] = preferences
         .map { it to stringResource(Formatter.preferenceToStringId(it)) }
-        .partition { (preference, _) -> preference.isSystemDefault }
+        .partition { [preference, _] -> preference.isSystemDefault }
     return systemDefaults.map { it.first } +
-            others.sortedWith(compareBy(collator) { (_, label) -> label }).map { it.first }
+            others.sortedWith(compareBy(collator) { [_, label] -> label }).map { it.first }
 }
 
 /**

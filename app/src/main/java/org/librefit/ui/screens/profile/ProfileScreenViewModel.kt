@@ -90,7 +90,7 @@ class ProfileScreenViewModel(
             // `windowed(2)` creates pairs of adjacent workouts: [[w0, w1], [w1, w2], ...]
             // `indexOfFirst` finds the index of the first pair that breaks the streak.
             val breakIndex =
-                workouts.windowed(size = 2).indexOfFirst { (newerWorkout, olderWorkout) ->
+                workouts.windowed(size = 2).indexOfFirst { [newerWorkout, olderWorkout] ->
                     val daysBetween = ChronoUnit.DAYS.between(
                         olderWorkout.workout.completed,
                         newerWorkout.workout.completed

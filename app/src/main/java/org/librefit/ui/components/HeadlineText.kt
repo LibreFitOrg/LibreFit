@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +45,6 @@ import org.librefit.ui.theme.LibreFitTheme
  * @param infoMode If non-null, the  information is used by the [IconButton] when clicked
  * to open [InfoModalBottomSheet]
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HeadlineText(
     text: String,

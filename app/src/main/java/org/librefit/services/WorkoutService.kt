@@ -24,12 +24,6 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.librefit.enums.WorkoutServiceActions
 import org.librefit.helpers.NotificationHelper
-import org.librefit.services.WorkoutService.Companion.EXTRA_ADD_TEN_SECONDS
-import org.librefit.services.WorkoutService.Companion.EXTRA_INITIAL_REST_TIME
-import org.librefit.services.WorkoutService.Companion.EXTRA_IS_FOCUSED
-import org.librefit.services.WorkoutService.Companion.isStopwatchPaused
-import org.librefit.services.WorkoutService.Companion.restTime
-import org.librefit.services.WorkoutService.Companion.timeElapsed
 import kotlin.time.Duration.Companion.milliseconds
 
 /**

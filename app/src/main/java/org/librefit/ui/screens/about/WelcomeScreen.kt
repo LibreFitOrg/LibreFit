@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -112,7 +111,6 @@ fun WelcomeScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun WelcomeScreenContent(
     unitSystem: UnitSystem,
@@ -373,7 +371,6 @@ private fun LazyListScope.welcomeScreenContent(
  * @param icons optional icon shown on every button.
  * @param label composable label for an option; defaults to its localized preference name.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun <T : DialogPreference> SingleSelectConnectedButtonGroup(
     options: List<T>,

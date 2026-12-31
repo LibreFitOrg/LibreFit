@@ -12,8 +12,6 @@ import androidx.annotation.FloatRange
 import androidx.compose.runtime.Composable
 import kotlinx.serialization.Serializable
 import org.librefit.enums.userPreferences.UnitSystem
-import org.librefit.models.Weight.Companion.MAX_WEIGHT_IN_KILOGRAMS
-import org.librefit.models.Weight.Companion.MIN_WEIGHT_IN_KILOGRAMS
 import org.librefit.nav.LocalUnitSystem
 
 /**
@@ -144,10 +142,7 @@ value class Weight private constructor(
         fun auto(value: Double): Weight {
             val unitSystem = LocalUnitSystem.current
 
-            return when (unitSystem) {
-                UnitSystem.METRIC -> kilograms(value)
-                UnitSystem.IMPERIAL -> pounds(value)
-            }
+            return auto(value, unitSystem)
         }
 
         /**

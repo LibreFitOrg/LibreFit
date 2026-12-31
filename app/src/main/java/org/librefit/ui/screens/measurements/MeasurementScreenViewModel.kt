@@ -115,6 +115,8 @@ class MeasurementScreenViewModel(
     val bodyWeight = _bodyweight.asStateFlow()
 
     fun updateBodyweight(newValue: String) {
+        // Blank/invalid input must write null (not keep the last value), so a cleared field
+        // does not save the latest digit deleted.
         _bodyweight.update {
             Formatter.parseDoubleFromString(newValue)?.let { value ->
                 when (unitSystem.value) {
@@ -130,9 +132,10 @@ class MeasurementScreenViewModel(
     val fatMass = _fatMass.asStateFlow()
 
     fun updateFatMass(newValue: String) {
-        _fatMass.update {
+        val parsed =
             Formatter.parseIntegerFromString(string = newValue, maxValue = 100, minValue = 0)
-        }
+        if (parsed == _fatMass.value) return
+        _fatMass.update { parsed }
     }
 
 
@@ -140,9 +143,10 @@ class MeasurementScreenViewModel(
     val leanMass = _leanMass.asStateFlow()
 
     fun updateLeanMass(newValue: String) {
-        _leanMass.update {
+        val parsed =
             Formatter.parseIntegerFromString(string = newValue, maxValue = 100, minValue = 0)
-        }
+        if (parsed == _leanMass.value) return
+        _leanMass.update { parsed }
     }
 
 
@@ -150,6 +154,7 @@ class MeasurementScreenViewModel(
     val notes = _notes.asStateFlow()
 
     fun updateNotes(newValue: String) {
+        if (notes.value == newValue) return
         _notes.update { newValue }
     }
 

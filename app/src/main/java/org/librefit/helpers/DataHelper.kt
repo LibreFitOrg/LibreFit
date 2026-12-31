@@ -249,7 +249,7 @@ class DataHelper(
         return processedData
             .asSequence()
             // Unroll the data: from (Set<Muscle>, List) to multiple (Muscle, List) pairs.
-            .flatMap { (muscles, valuesList) ->
+            .flatMap { [muscles, valuesList] ->
                 muscles.asSequence().map { muscle -> muscle to valuesList }
             }
             // Group all value lists by muscle.
@@ -258,7 +258,7 @@ class DataHelper(
                 valueTransform = { it.second }   // Collect only the value lists
             )
             // Calculate the average for each time bucket for each muscle.
-            .mapValues { (_, dataLists) ->
+            .mapValues { [_, dataLists] ->
                 List(numTimeBuckets) { bucketIndex ->
                     // For each bucket, get all non-zero values from the collected lists.
                     val nonZeroValues = dataLists.mapNotNull { dataList ->
@@ -269,7 +269,7 @@ class DataHelper(
                     nonZeroValues.average().takeIf { !it.isNaN() } ?: 0.0
                 }
             }
-            .map { (muscle, list) ->
+            .map { [muscle, list] ->
                 // Each point represent the average performance of a muscle in different time
                 // buckets which are defined by cutoffs
                 Point(
@@ -402,7 +402,7 @@ class DataHelper(
                 valueTransform = { it.second }   // Collect only the value lists
             )
             // Calculate the average for each time bucket for each exercise.
-            .mapValues { (_, dataLists) ->
+            .mapValues { [_, dataLists] ->
                 List(numTimeBuckets) { bucketIndex ->
                     // For each bucket, get all non-zero values from the collected lists.
                     val nonZeroValues = dataLists.mapNotNull { dataList ->
@@ -413,7 +413,7 @@ class DataHelper(
                     nonZeroValues.average().takeIf { !it.isNaN() } ?: 0.0
                 }
             }
-            .map { (exercise, list) ->
+            .map { [exercise, list] ->
                 // Each point represent the average performance of an exercise in different time
                 // buckets which are defined by cutoffs
                 Point(
