@@ -9,11 +9,9 @@
 package org.librefit.ui.screens.calendar
 
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SelectableDates
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -28,11 +26,9 @@ import org.librefit.ui.models.UiWorkout
 import org.librefit.ui.models.mappers.toUi
 import java.time.Instant
 import java.time.ZoneOffset
-import javax.inject.Inject
 
-@HiltViewModel
-class CalendarScreenViewModel @Inject constructor(
-    workoutRepository: WorkoutRepository
+class CalendarScreenViewModel(
+    workoutRepository: WorkoutRepository,
 ) : ViewModel() {
     private val workoutsList = workoutRepository.completedWorkouts
         .distinctUntilChanged()
@@ -70,7 +66,6 @@ class CalendarScreenViewModel @Inject constructor(
         )
 
 
-    @OptIn(ExperimentalMaterial3Api::class)
     val selectableDates: StateFlow<SelectableDates> = workoutsList
         .map { list ->
             object : SelectableDates {
@@ -88,7 +83,6 @@ class CalendarScreenViewModel @Inject constructor(
             initialValue = DatePickerDefaults.AllDates
         )
 
-    @OptIn(ExperimentalMaterial3Api::class)
     val yearRange: StateFlow<IntRange> = workoutsList
         .map { list ->
             if (list.isEmpty()) {

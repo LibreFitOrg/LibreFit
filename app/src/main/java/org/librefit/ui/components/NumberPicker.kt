@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import org.librefit.enums.userPreferences.ThemeMode
 import org.librefit.ui.theme.LibreFitTheme
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * @param visibleItemsCount it must be a positive and odd number. Default value is recommended.
@@ -131,7 +131,7 @@ fun NumberPicker(
     LaunchedEffect(listState) {
         snapshotFlow { centeredItemIndex }
             .distinctUntilChanged()
-            .debounce(300) // Increase this to discard higher frequent changes
+            .debounce(300.milliseconds) // Increase this to discard higher frequent changes
             .collect { index ->
                 val realIndex = index - padCount
                 options.getOrNull(realIndex)?.let { newItem ->
@@ -241,7 +241,6 @@ private fun NumberPickerItem(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Preview(showBackground = true)
 @Composable
 fun NumberPickerPreview() {

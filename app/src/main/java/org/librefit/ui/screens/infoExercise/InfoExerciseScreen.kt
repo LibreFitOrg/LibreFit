@@ -11,7 +11,6 @@ package org.librefit.ui.screens.infoExercise
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
@@ -43,11 +42,12 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,15 +82,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
 import coil3.compose.AsyncImage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
+import org.koin.core.parameter.parametersOf
 import org.librefit.R
 import org.librefit.enums.SetMode
 import org.librefit.enums.chart.BodyweightChart
@@ -123,6 +123,7 @@ import org.librefit.ui.models.UiSet
 import org.librefit.ui.models.UiWorkout
 import org.librefit.ui.models.UiWorkoutWithExercisesAndSets
 import org.librefit.ui.models.autoUnitSuffix
+import org.librefit.ui.models.doubleValueAsString
 import org.librefit.ui.theme.LibreFitTheme
 import org.librefit.util.Formatter
 import org.librefit.util.Formatter.formatDetails
@@ -130,13 +131,15 @@ import org.librefit.util.Formatter.formatTime
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.InfoExerciseScreen(
     id: Long,
+    onNavigateBack: () -> Unit,
+    onNavigateToEditExercise: (String) -> Unit,
+    onNavigateToInfoWorkout: (Long) -> Unit,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    navController: NavHostController,
-    viewModel: InfoExerciseScreenViewModel = hiltViewModel()
+    route: Route.InfoExerciseScreen,
+    viewModel: InfoExerciseScreenViewModel = koinViewModel { parametersOf(route) },
 ) {
     val showExercisesImages by viewModel.showExercisesImages.collectAsStateWithLifecycle()
 
@@ -156,7 +159,9 @@ fun SharedTransitionScope.InfoExerciseScreen(
         showExercisesImages = showExercisesImages,
         points = points,
         exerciseChart = exerciseChart,
-        navController = navController,
+        onNavigateBack = onNavigateBack,
+        onNavigateToEditExercise = onNavigateToEditExercise,
+        onNavigateToInfoWorkout = onNavigateToInfoWorkout,
         setTrueShowExercisesImages = viewModel::setTrueShowExercisesImages,
         setFalseShowExercisesImages = viewModel::setFalseShowExercisesImages,
         updateExerciseChart = viewModel::updateExerciseChart,
@@ -165,7 +170,6 @@ fun SharedTransitionScope.InfoExerciseScreen(
 
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.InfoExerciseScreenContent(
     id: Long,
@@ -175,7 +179,9 @@ private fun SharedTransitionScope.InfoExerciseScreenContent(
     workoutsWithExercises: List<UiWorkoutWithExercisesAndSets>,
     points: List<Point>,
     exerciseChart: ExerciseChart,
-    navController: NavHostController,
+    onNavigateBack: () -> Unit,
+    onNavigateToEditExercise: (String) -> Unit,
+    onNavigateToInfoWorkout: (Long) -> Unit,
     setTrueShowExercisesImages: () -> Unit,
     setFalseShowExercisesImages: () -> Unit,
     updateExerciseChart: (ExerciseChart) -> Unit,
@@ -194,7 +200,7 @@ private fun SharedTransitionScope.InfoExerciseScreenContent(
             text = stringResource(R.string.delete_exercise_from_dataset_desc),
             confirmText = stringResource(R.string.delete),
             onConfirm = {
-                navController.navigateUp()
+                onNavigateBack()
                 showConfirmDeleteDialog.value = false
                 deleteExercise()
             },
@@ -205,18 +211,11 @@ private fun SharedTransitionScope.InfoExerciseScreenContent(
     }
 
     LibreFitScaffold(
-        navigateBack = navController::navigateUp,
+        navigateBack = onNavigateBack,
         actions = if (exerciseDC.isCustomExercise) {
             persistentListOf(
                 {
-                    navController.navigate(
-                        Route.EditExerciseScreen(
-                            id = id,
-                            exerciseDCid = exerciseDC.id
-                        )
-                    ) {
-                        launchSingleTop = true
-                    }
+                    onNavigateToEditExercise(exerciseDC.id)
                 },
                 {
                     showConfirmDeleteDialog.value = true
@@ -236,7 +235,11 @@ private fun SharedTransitionScope.InfoExerciseScreenContent(
         actionsElevated = persistentListOf(false, false)
     ) { innerPadding ->
         BoxWithConstraints(
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier.padding(
+                top = innerPadding.calculateTopPadding(),
+                start = innerPadding.calculateLeftPadding(LayoutDirection.Ltr),
+                end = innerPadding.calculateRightPadding(LayoutDirection.Ltr)
+            )
         ) {
             LibreFitLazyColumn(startEndPadding = 0.dp, bottomSpacer = false) {
                 item {
@@ -323,7 +326,7 @@ private fun SharedTransitionScope.InfoExerciseScreenContent(
                                 workoutsWithExercises = workoutsWithExercises,
                                 points = points,
                                 exerciseChart = exerciseChart,
-                                navController = navController,
+                                onNavigateToInfoWorkout = onNavigateToInfoWorkout,
                                 updateExerciseChart = updateExerciseChart,
                                 maxHeight = maxHeight,
                                 animatedVisibilityScope = animatedVisibilityScope
@@ -349,6 +352,24 @@ private fun DetailsPage(
     maxHeight: Dp,
     exercise: UiExerciseDC
 ) {
+    @Composable
+    fun ReadOnlyTextField(modifier: Modifier = Modifier, text: String, label: String) {
+        val textFieldState = rememberTextFieldState(initialText = text)
+        LaunchedEffect(text) {
+            if (textFieldState.text.toString() != text) {
+                textFieldState.setTextAndPlaceCursorAtEnd(text)
+            }
+        }
+        OutlinedTextField(
+            shape = MaterialTheme.shapes.large,
+            modifier = modifier,
+            state = textFieldState,
+            label = { Text(label) },
+            readOnly = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.height(maxHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -359,34 +380,22 @@ private fun DetailsPage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (exercise.force != null) {
-                    OutlinedTextField(
-                        shape = MaterialTheme.shapes.large,
+                    ReadOnlyTextField(
                         modifier = Modifier.weight(1f),
-                        value = stringResource(Formatter.exerciseEnumToStringId(exercise.force)),
-                        label = { Text(stringResource(R.string.force)) },
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
+                        text = stringResource(Formatter.exerciseEnumToStringId(exercise.force)),
+                        label = stringResource(R.string.force)
                     )
                 }
-                OutlinedTextField(
-                    shape = MaterialTheme.shapes.large,
+                ReadOnlyTextField(
                     modifier = Modifier.weight(1f),
-                    value = stringResource(Formatter.exerciseEnumToStringId(exercise.level)),
-                    label = { Text(stringResource(R.string.level)) },
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
+                    text = stringResource(Formatter.exerciseEnumToStringId(exercise.level)),
+                    label = stringResource(R.string.level)
                 )
                 if (exercise.mechanic != null) {
-                    OutlinedTextField(
-                        shape = MaterialTheme.shapes.large,
+                    ReadOnlyTextField(
                         modifier = Modifier.weight(1f),
-                        value = stringResource(Formatter.exerciseEnumToStringId(exercise.mechanic)),
-                        label = { Text(stringResource(R.string.mechanic)) },
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
+                        text = stringResource(Formatter.exerciseEnumToStringId(exercise.mechanic)),
+                        label = stringResource(R.string.mechanic)
                     )
                 }
             }
@@ -396,24 +405,16 @@ private fun DetailsPage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (exercise.equipment != null) {
-                    OutlinedTextField(
-                        shape = MaterialTheme.shapes.large,
+                    ReadOnlyTextField(
                         modifier = Modifier.weight(1f),
-                        value = stringResource(Formatter.exerciseEnumToStringId(exercise.equipment)),
-                        label = { Text(stringResource(R.string.equipment)) },
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
+                        text = stringResource(Formatter.exerciseEnumToStringId(exercise.equipment)),
+                        label = stringResource(R.string.equipment)
                     )
                 }
-                OutlinedTextField(
-                    shape = MaterialTheme.shapes.large,
+                ReadOnlyTextField(
                     modifier = Modifier.weight(1f),
-                    value = stringResource(Formatter.exerciseEnumToStringId(exercise.category)),
-                    label = { Text(stringResource(R.string.category)) },
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
+                    text = stringResource(Formatter.exerciseEnumToStringId(exercise.category)),
+                    label = stringResource(R.string.category)
                 )
             }
         }
@@ -526,13 +527,12 @@ private fun InstructionsPage(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.HistoryPage(
     workoutsWithExercises: List<UiWorkoutWithExercisesAndSets>,
     points: List<Point>,
     exerciseChart: ExerciseChart,
-    navController: NavHostController,
+    onNavigateToInfoWorkout: (Long) -> Unit,
     animatedVisibilityScope: AnimatedVisibilityScope,
     maxHeight: Dp,
     updateExerciseChart: (ExerciseChart) -> Unit
@@ -565,9 +565,7 @@ private fun SharedTransitionScope.HistoryPage(
                     is TimeChart -> TimeChart.entries
                 },
                 updateChartMode = updateExerciseChart,
-                onEntrySelection = {
-                    navController.navigate(Route.InfoWorkoutScreen(it))
-                }
+                onEntrySelection = onNavigateToInfoWorkout
             )
         }
         item {
@@ -586,9 +584,7 @@ private fun SharedTransitionScope.HistoryPage(
         items(workoutsWithExercises, key = { it.workout.id }) { workoutWithExercisesAndSets ->
             val workout = workoutWithExercisesAndSets.workout
             ElevatedCard(
-                onClick = {
-                    navController.navigate(Route.InfoWorkoutScreen(workout.id))
-                },
+                onClick = { onNavigateToInfoWorkout(workout.id) },
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.sharedBounds(
                     sharedContentState = rememberSharedContentState(workout.id),
@@ -620,9 +616,7 @@ private fun SharedTransitionScope.HistoryPage(
                         )
 
                         IconButton(
-                            onClick = {
-                                navController.navigate(Route.InfoWorkoutScreen(workout.id))
-                            }
+                            onClick = { onNavigateToInfoWorkout(workout.id) }
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_info),
@@ -752,7 +746,10 @@ private fun SharedTransitionScope.HistoryPage(
                                                 } else {
                                                     Text(text="${set.reps}", color=contentColor)
                                                     if (setMode == SetMode.LOAD || setMode == SetMode.BODYWEIGHT_WITH_LOAD) {
-                                                        Text(text = "${set.load}", color = contentColor)
+                                                        Text(
+                                                            text = set.load.doubleValueAsString(),
+                                                            color = contentColor
+                                                        )
                                                     }
                                                 }
                                                 Checkbox(
@@ -772,7 +769,6 @@ private fun SharedTransitionScope.HistoryPage(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SharedTransitionScope.AlternatingImages(
     stringId: String,
@@ -839,7 +835,7 @@ private fun SharedTransitionScope.AlternatingImages(
                                 checked = isRunning,
                                 modifier = Modifier.padding(10.dp),
                                 onCheckedChange = { isRunning = it },
-                                shapes = ToggleButtonDefaults.shapes()
+                                shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
                             ) {
                                 Icon(
                                     painter = painterResource(
@@ -915,7 +911,6 @@ private fun SharedTransitionScope.AlternatingImages(
 
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Preview
 @Composable
 private fun InfoExercisePreview() {
@@ -979,7 +974,9 @@ private fun InfoExercisePreview() {
                         )
                     ),
                     points = emptyList(),
-                    navController = rememberNavController(),
+                    onNavigateBack = {},
+                    onNavigateToEditExercise = {},
+                    onNavigateToInfoWorkout = {},
                     setTrueShowExercisesImages = {},
                     setFalseShowExercisesImages = {},
                     updateExerciseChart = {},

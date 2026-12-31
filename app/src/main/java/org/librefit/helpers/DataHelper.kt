@@ -9,7 +9,6 @@
 package org.librefit.helpers
 
 import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -34,14 +33,11 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import javax.inject.Inject
-import javax.inject.Singleton
 
-@Singleton
-class DataHelper @Inject constructor(
+class DataHelper(
     private val measurementRepository: MeasurementRepository,
-    @param:ApplicationContext private val context: Context,
-    userPreferencesRepository: UserPreferencesRepository
+    private val context: Context,
+    userPreferencesRepository: UserPreferencesRepository,
 ) {
     val shortFormatter: DateTimeFormatter? =
         DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(
@@ -253,7 +249,7 @@ class DataHelper @Inject constructor(
         return processedData
             .asSequence()
             // Unroll the data: from (Set<Muscle>, List) to multiple (Muscle, List) pairs.
-            .flatMap { (muscles, valuesList) ->
+            .flatMap { [muscles, valuesList] ->
                 muscles.asSequence().map { muscle -> muscle to valuesList }
             }
             // Group all value lists by muscle.
@@ -262,7 +258,7 @@ class DataHelper @Inject constructor(
                 valueTransform = { it.second }   // Collect only the value lists
             )
             // Calculate the average for each time bucket for each muscle.
-            .mapValues { (_, dataLists) ->
+            .mapValues { [_, dataLists] ->
                 List(numTimeBuckets) { bucketIndex ->
                     // For each bucket, get all non-zero values from the collected lists.
                     val nonZeroValues = dataLists.mapNotNull { dataList ->
@@ -273,7 +269,7 @@ class DataHelper @Inject constructor(
                     nonZeroValues.average().takeIf { !it.isNaN() } ?: 0.0
                 }
             }
-            .map { (muscle, list) ->
+            .map { [muscle, list] ->
                 // Each point represent the average performance of a muscle in different time
                 // buckets which are defined by cutoffs
                 Point(
@@ -406,7 +402,7 @@ class DataHelper @Inject constructor(
                 valueTransform = { it.second }   // Collect only the value lists
             )
             // Calculate the average for each time bucket for each exercise.
-            .mapValues { (_, dataLists) ->
+            .mapValues { [_, dataLists] ->
                 List(numTimeBuckets) { bucketIndex ->
                     // For each bucket, get all non-zero values from the collected lists.
                     val nonZeroValues = dataLists.mapNotNull { dataList ->
@@ -417,7 +413,7 @@ class DataHelper @Inject constructor(
                     nonZeroValues.average().takeIf { !it.isNaN() } ?: 0.0
                 }
             }
-            .map { (exercise, list) ->
+            .map { [exercise, list] ->
                 // Each point represent the average performance of an exercise in different time
                 // buckets which are defined by cutoffs
                 Point(

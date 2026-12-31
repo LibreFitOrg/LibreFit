@@ -28,7 +28,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,11 +49,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
 import org.librefit.R
 import org.librefit.enums.userPreferences.ThemeMode
-import org.librefit.nav.Route
 import org.librefit.ui.components.LibreFitLazyColumn
 import org.librefit.ui.components.LibreFitScaffold
 import org.librefit.ui.components.animations.PreferencesLottie
@@ -64,8 +60,8 @@ import kotlin.random.Random
 
 @Composable
 fun RequestPermissionScreen(
-    navController: NavHostController,
-    workoutId: Long,
+    onNavigateBack: () -> Unit,
+    onNavigateToWorkoutScreen: () -> Unit,
     requestPermissionNextTime: Boolean,
     saveRequestPermissionAgainPreference: (Boolean) -> Unit
 ) {
@@ -73,14 +69,10 @@ fun RequestPermissionScreen(
 
     var hasNotificationPermission by remember {
         mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
-            } else {
-                true
-            }
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
         )
     }
 
@@ -167,24 +159,18 @@ fun RequestPermissionScreen(
     }
 
     RequestPermissionsScreenContent(
-        navController = navController,
+        navigateBack = onNavigateBack,
         requestPermissionNextTime = requestPermissionNextTime,
         hasNotificationPermission = hasNotificationPermission,
         handleNotificationPermissionRequest = handleNotificationPermissionRequest,
         saveRequestPermissionAgainPreference = saveRequestPermissionAgainPreference,
-        navigateToWorkoutScreen = {
-            navController.navigate(Route.WorkoutScreen(workoutId = workoutId)) {
-                launchSingleTop = true
-                popUpTo(Route.RequestPermissionScreen(workoutId = workoutId)) { inclusive = true }
-            }
-        }
+        navigateToWorkoutScreen = onNavigateToWorkoutScreen
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RequestPermissionsScreenContent(
-    navController: NavHostController,
+    navigateBack: () -> Unit,
     requestPermissionNextTime: Boolean,
     hasNotificationPermission: Boolean,
     handleNotificationPermissionRequest: () -> Unit,
@@ -193,9 +179,9 @@ private fun RequestPermissionsScreenContent(
 ) {
 
     LibreFitScaffold(
-        navigateBack = navController::navigateUp
+        navigateBack = navigateBack
     ) { innerPadding ->
-        LibreFitLazyColumn(innerPadding, 30.dp) {
+        LibreFitLazyColumn(innerPadding = innerPadding, verticalSpacing = 30.dp) {
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -340,7 +326,7 @@ private fun RequestPermissionsScreenPreview() {
     val hasNotificationPermission = remember { mutableStateOf(false) }
     LibreFitTheme(dynamicColor = false, themeMode = ThemeMode.DARK) {
         RequestPermissionsScreenContent(
-            navController = rememberNavController(),
+            navigateBack = {},
             requestPermissionNextTime = Random.nextBoolean(),
             hasNotificationPermission = hasNotificationPermission.value,
             handleNotificationPermissionRequest = {

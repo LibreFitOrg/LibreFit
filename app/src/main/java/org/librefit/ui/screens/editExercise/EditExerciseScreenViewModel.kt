@@ -8,11 +8,8 @@
 
 package org.librefit.ui.screens.editExercise
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
@@ -32,23 +29,19 @@ import org.librefit.enums.exercise.Muscle
 import org.librefit.nav.Route
 import org.librefit.ui.models.UiExerciseDC
 import org.librefit.ui.models.mappers.toEntity
-import javax.inject.Inject
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-@HiltViewModel
-class EditExerciseScreenViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+class EditExerciseScreenViewModel(
+    route: Route.EditExerciseScreen,
     private val datasetRepository: DatasetRepository,
-    userPreferencesRepository: UserPreferencesRepository
+    userPreferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
 
     val showExercisesImages = userPreferencesRepository.showExercisesImages
 
-    val exerciseDCid = savedStateHandle.toRoute<Route.EditExerciseScreen>().exerciseDCid
+    val exerciseDCid = route.exerciseDCid
 
-    @OptIn(ExperimentalUuidApi::class)
-    private val isCustomExercise = if (exerciseDCid.isBlank()) true else runCatching {
+    private val isCustomExercise = exerciseDCid.isBlank() || runCatching {
         Uuid.parseHexDash(exerciseDCid)
     }.fold(
         onFailure = { false },
@@ -66,7 +59,6 @@ class EditExerciseScreenViewModel @Inject constructor(
         }
     }
 
-    @OptIn(ExperimentalUuidApi::class)
     fun saveExercise() {
         viewModelScope.launch(Dispatchers.IO) {
             datasetRepository.upsertExercise(
@@ -120,12 +112,16 @@ class EditExerciseScreenViewModel @Inject constructor(
     }
 
     fun updateInstructions(newInstructions: String) {
+        if (exerciseDC.value.instructions.firstOrNull() == newInstructions &&
+            exerciseDC.value.instructions.size == 1
+        ) return
         _exerciseDC.update {
             it.copy(instructions = persistentListOf(newInstructions))
         }
     }
 
     fun updateName(newName: String) {
+        if (exerciseDC.value.name == newName) return
         _exerciseDC.update { it.copy(name = newName) }
     }
 }

@@ -22,12 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -40,13 +42,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,14 +68,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 import org.librefit.R
 import org.librefit.db.entity.Measurement
 import org.librefit.enums.MeasurementCardState
 import org.librefit.enums.chart.MeasurementChart
 import org.librefit.enums.userPreferences.ThemeMode
+import org.librefit.enums.userPreferences.UnitSystem
 import org.librefit.models.Weight
 import org.librefit.nav.LocalUnitSystem
 import org.librefit.ui.components.HeadlineText
@@ -90,6 +98,7 @@ import org.librefit.ui.theme.LibreFitTheme
 import org.librefit.util.Formatter
 import org.librefit.util.Formatter.formatDetails
 import org.librefit.util.Formatter.getDecimalDigitsAsInteger
+import org.librefit.util.textFieldTransformations.NumericInputTransformation
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -100,10 +109,9 @@ import kotlin.math.round
 import kotlin.random.Random
 
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeasurementScreen(
-    viewModel: MeasurementScreenViewModel = hiltViewModel(),
+    viewModel: MeasurementScreenViewModel = koinViewModel(),
     navigateBack: () -> Unit
 ) {
     val unitSystem = LocalUnitSystem.current
@@ -234,7 +242,6 @@ fun MeasurementScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun MeasurementScreenContent(
     measurements: List<Measurement>,
@@ -268,15 +275,107 @@ private fun MeasurementScreenContent(
     val lazyListState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
 
-    var bodyweightValue by remember(bodyWeight) {
-        mutableStateOf(bodyWeight?.doubleValue(unitSystem)?.toString() ?: "")
+    val bodyweightTextFieldState = rememberTextFieldState(
+        initialText = bodyWeight?.doubleValue(unitSystem)?.toString() ?: ""
+    )
+    // Only overwrite when the external value parses differently from the buffer, so self-writes
+    // (from typing, e.g. "72.") never reformat the field mid-edit.
+    LaunchedEffect(bodyWeight, unitSystem) {
+        val external = bodyWeight?.doubleValue(unitSystem)
+        val current = Formatter.parseDoubleFromString(bodyweightTextFieldState.text.toString())
+        if (external != current) {
+            bodyweightTextFieldState.setTextAndPlaceCursorAtEnd(external?.toString() ?: "")
+        }
+    }
+    val currentBodyweight by rememberUpdatedState(bodyWeight)
+    LaunchedEffect(bodyweightTextFieldState) {
+        snapshotFlow { bodyweightTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                val parsed = Formatter.parseDoubleFromString(text)?.let { value ->
+                    when (unitSystem) {
+                        UnitSystem.METRIC -> Weight.kilograms(value)
+                        UnitSystem.IMPERIAL -> Weight.pounds(value)
+                    }
+                }
+                if (parsed != currentBodyweight) {
+                    updateBodyweight(text)
+                }
+            }
+    }
+
+    val fatMassTextFieldState = rememberTextFieldState(initialText = fatMass)
+    // Only overwrite when the external value parses differently from the buffer.
+    LaunchedEffect(fatMass) {
+        val external = Formatter.parseIntegerFromString(fatMass)
+        val current = Formatter.parseIntegerFromString(fatMassTextFieldState.text.toString())
+        if (external != current) {
+            fatMassTextFieldState.setTextAndPlaceCursorAtEnd(fatMass)
+        }
+    }
+    val currentFatMass by rememberUpdatedState(fatMass)
+    LaunchedEffect(fatMassTextFieldState) {
+        snapshotFlow { fatMassTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentFatMass) {
+                    updateFatMass(text)
+                }
+            }
+    }
+
+    val leanMassTextFieldState = rememberTextFieldState(initialText = leanMass)
+    // Only overwrite when the external value parses differently from the buffer.
+    LaunchedEffect(leanMass) {
+        val external = Formatter.parseIntegerFromString(leanMass)
+        val current = Formatter.parseIntegerFromString(leanMassTextFieldState.text.toString())
+        if (external != current) {
+            leanMassTextFieldState.setTextAndPlaceCursorAtEnd(leanMass)
+        }
+    }
+    val currentLeanMass by rememberUpdatedState(leanMass)
+    LaunchedEffect(leanMassTextFieldState) {
+        snapshotFlow { leanMassTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentLeanMass) {
+                    updateLeanMass(text)
+                }
+            }
+    }
+
+    val notesTextFieldState = rememberTextFieldState(initialText = notes)
+    // External writes (async load of the edited measurement) must reach the buffer;
+    // compare against the current text so self-writes from typing never move the cursor.
+    LaunchedEffect(notes) {
+        if (notesTextFieldState.text.toString() != notes) {
+            notesTextFieldState.setTextAndPlaceCursorAtEnd(notes)
+        }
+    }
+    val currentNotes by rememberUpdatedState(notes)
+    LaunchedEffect(notesTextFieldState) {
+        snapshotFlow { notesTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentNotes) {
+                    updateNotes(text)
+                }
+            }
+    }
+
+    val dateText = Formatter.getShortDateFromLocalDate(date)
+    val dateTextFieldState = rememberTextFieldState(initialText = dateText)
+    LaunchedEffect(dateText) {
+        if (dateTextFieldState.text.toString() != dateText) {
+            dateTextFieldState.setTextAndPlaceCursorAtEnd(dateText)
+        }
     }
 
     LibreFitScaffold(
         title = AnnotatedString(stringResource(R.string.measurements)),
         navigateBack = navigateBack
     ) { innerPadding ->
-        LibreFitLazyColumn(innerPadding, lazyListState = lazyListState) {
+        LibreFitLazyColumn(innerPadding = innerPadding, lazyListState = lazyListState) {
             item {
                 LibreFitCartesianChart(
                     decimalCount = when (measurementChart) {
@@ -335,23 +434,20 @@ private fun MeasurementScreenContent(
                                 OutlinedTextField(
                                     shape = MaterialTheme.shapes.large,
                                     modifier = Modifier.focusRequester(focusRequester),
-                                    value = bodyweightValue,
+                                    state = bodyweightTextFieldState,
                                     label = { Text(text = stringResource(R.string.body_weight)) },
                                     suffix = {
                                         Text(
                                             autoUnitSuffix()
                                         )
                                     },
-                                    isError = bodyweightValue.isBlank(),
-                                    singleLine = true,
+                                    isError = bodyweightTextFieldState.text.isBlank(),
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    inputTransformation = NumericInputTransformation(),
                                     keyboardOptions = KeyboardOptions(
                                         keyboardType = KeyboardType.Decimal,
                                         showKeyboardOnFocus = true
                                     ),
-                                    onValueChange = {
-                                        bodyweightValue = Formatter.normalizeNumericString(it)
-                                        updateBodyweight(bodyweightValue)
-                                    },
                                 )
                                 if (useScrollWheelForInput) {
                                     Box(
@@ -367,8 +463,8 @@ private fun MeasurementScreenContent(
                             OutlinedTextField(
                                 shape = MaterialTheme.shapes.large,
                                 modifier = Modifier.weight(1f),
-                                value = Formatter.getShortDateFromLocalDate(date),
-                                onValueChange = {},
+                                state = dateTextFieldState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 label = { Text(stringResource(R.string.label_when)) },
                                 readOnly = true,
                                 trailingIcon = {
@@ -387,10 +483,13 @@ private fun MeasurementScreenContent(
                                     OutlinedTextField(
                                         shape = MaterialTheme.shapes.large,
                                         modifier = Modifier.weight(1f),
-                                        value = fatMass,
+                                        state = fatMassTextFieldState,
                                         trailingIcon = {
                                             IconButton(
-                                                onClick = { updateFatMass("") }
+                                                onClick = {
+                                                    // Collector propagates the cleared text to the ViewModel.
+                                                    fatMassTextFieldState.clearText()
+                                                }
                                             ) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.ic_cancel),
@@ -405,20 +504,25 @@ private fun MeasurementScreenContent(
                                             )
                                         },
                                         suffix = { Text("%") },
-                                        singleLine = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        inputTransformation = NumericInputTransformation(
+                                            maxDecimalDigits = 0
+                                        ),
                                         keyboardOptions = KeyboardOptions(
                                             keyboardType = KeyboardType.Number
                                         ),
-                                        onValueChange = updateFatMass
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     OutlinedTextField(
                                         shape = MaterialTheme.shapes.large,
                                         modifier = Modifier.weight(1f),
-                                        value = leanMass,
+                                        state = leanMassTextFieldState,
                                         trailingIcon = {
                                             IconButton(
-                                                onClick = { updateLeanMass("") }
+                                                onClick = {
+                                                    // Collector propagates the cleared text to the ViewModel.
+                                                    leanMassTextFieldState.clearText()
+                                                }
                                             ) {
                                                 Icon(
                                                     painter = painterResource(R.drawable.ic_cancel),
@@ -428,20 +532,21 @@ private fun MeasurementScreenContent(
                                         },
                                         label = { Text(stringResource(R.string.lean_mass)) },
                                         suffix = { Text("%") },
-                                        singleLine = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        inputTransformation = NumericInputTransformation(
+                                            maxDecimalDigits = 0
+                                        ),
                                         keyboardOptions = KeyboardOptions(
                                             keyboardType = KeyboardType.Number
                                         ),
-                                        onValueChange = updateLeanMass
                                     )
                                 }
 
                                 OutlinedTextField(
                                     shape = MaterialTheme.shapes.large,
                                     modifier = Modifier.fillMaxWidth(),
-                                    value = notes,
+                                    state = notesTextFieldState,
                                     label = { Text(stringResource(R.string.notes)) },
-                                    onValueChange = updateNotes
                                 )
                             }
                         }
@@ -457,7 +562,9 @@ private fun MeasurementScreenContent(
                                     if (measurementCardState == MeasurementCardState.NEW)
                                         R.drawable.ic_add else R.drawable.ic_edit
                                 ),
-                                enabled = bodyweightValue.isNotBlank() && bodyweightValue.toDoubleOrNull() != null && bodyweightValue.toDoubleOrNull() != 0.0
+                                enabled = bodyweightTextFieldState.text.isNotBlank() && bodyweightTextFieldState.text.toString()
+                                    .toDoubleOrNull() != null && bodyweightTextFieldState.text.toString()
+                                    .toDoubleOrNull() != 0.0
                             ) {
                                 upsertMeasurement()
 

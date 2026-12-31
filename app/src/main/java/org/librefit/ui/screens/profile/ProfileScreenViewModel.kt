@@ -10,7 +10,6 @@ package org.librefit.ui.screens.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,12 +28,10 @@ import org.librefit.ui.components.charts.Point
 import org.librefit.ui.models.mappers.toUi
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
-import javax.inject.Inject
 
-@HiltViewModel
-class ProfileScreenViewModel @Inject constructor(
+class ProfileScreenViewModel(
     workoutRepository: WorkoutRepository,
-    dataHelper: DataHelper
+    dataHelper: DataHelper,
 ) : ViewModel() {
     val workoutsWithExercises = workoutRepository.completedWorkoutsWithExercisesAndSets
         .distinctUntilChanged()
@@ -93,7 +90,7 @@ class ProfileScreenViewModel @Inject constructor(
             // `windowed(2)` creates pairs of adjacent workouts: [[w0, w1], [w1, w2], ...]
             // `indexOfFirst` finds the index of the first pair that breaks the streak.
             val breakIndex =
-                workouts.windowed(size = 2).indexOfFirst { (newerWorkout, olderWorkout) ->
+                workouts.windowed(size = 2).indexOfFirst { [newerWorkout, olderWorkout] ->
                     val daysBetween = ChronoUnit.DAYS.between(
                         olderWorkout.workout.completed,
                         newerWorkout.workout.completed

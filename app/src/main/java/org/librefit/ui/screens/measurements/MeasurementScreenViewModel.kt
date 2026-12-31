@@ -10,7 +10,6 @@ package org.librefit.ui.screens.measurements
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +24,6 @@ import kotlinx.coroutines.launch
 import org.librefit.db.entity.Measurement
 import org.librefit.db.repository.MeasurementRepository
 import org.librefit.db.repository.UserPreferencesRepository
-import org.librefit.di.qualifiers.DefaultDispatcher
 import org.librefit.enums.MeasurementCardState
 import org.librefit.enums.chart.MeasurementChart
 import org.librefit.enums.userPreferences.UnitSystem
@@ -34,13 +32,17 @@ import org.librefit.ui.components.charts.Point
 import org.librefit.ui.models.doubleValue
 import org.librefit.util.Formatter
 import java.time.LocalDateTime
-import javax.inject.Inject
 
-@HiltViewModel
-class MeasurementScreenViewModel @Inject constructor(
+/**
+ * Default body weight (in kilograms) used to pre-fill the new-measurement card when no valid
+ * saved weight exists.
+ */
+private const val DEFAULT_BODY_WEIGHT_KG = 60.0
+
+class MeasurementScreenViewModel(
     private val measurementRepository: MeasurementRepository,
-    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
-    userPreferencesRepository: UserPreferencesRepository
+    defaultDispatcher: CoroutineDispatcher,
+    userPreferencesRepository: UserPreferencesRepository,
 ) : ViewModel() {
     val useScrollWheelForInput = userPreferencesRepository.useScrollWheelForInput
 
@@ -113,6 +115,8 @@ class MeasurementScreenViewModel @Inject constructor(
     val bodyWeight = _bodyweight.asStateFlow()
 
     fun updateBodyweight(newValue: String) {
+        // Blank/invalid input must write null (not keep the last value), so a cleared field
+        // does not save the latest digit deleted.
         _bodyweight.update {
             Formatter.parseDoubleFromString(newValue)?.let { value ->
                 when (unitSystem.value) {
@@ -128,9 +132,10 @@ class MeasurementScreenViewModel @Inject constructor(
     val fatMass = _fatMass.asStateFlow()
 
     fun updateFatMass(newValue: String) {
-        _fatMass.update {
+        val parsed =
             Formatter.parseIntegerFromString(string = newValue, maxValue = 100, minValue = 0)
-        }
+        if (parsed == _fatMass.value) return
+        _fatMass.update { parsed }
     }
 
 
@@ -138,9 +143,10 @@ class MeasurementScreenViewModel @Inject constructor(
     val leanMass = _leanMass.asStateFlow()
 
     fun updateLeanMass(newValue: String) {
-        _leanMass.update {
+        val parsed =
             Formatter.parseIntegerFromString(string = newValue, maxValue = 100, minValue = 0)
-        }
+        if (parsed == _leanMass.value) return
+        _leanMass.update { parsed }
     }
 
 
@@ -148,6 +154,7 @@ class MeasurementScreenViewModel @Inject constructor(
     val notes = _notes.asStateFlow()
 
     fun updateNotes(newValue: String) {
+        if (notes.value == newValue) return
         _notes.update { newValue }
     }
 
@@ -168,11 +175,22 @@ class MeasurementScreenViewModel @Inject constructor(
     }
 
 
+    /**
+     * The measurement currently backing the add/edit card.
+     *
+     * In [MeasurementCardState.EDIT] it resolves the measurement with the selected
+     * [Measurement.id], falling back to a default one when it cannot be found; in
+     * [MeasurementCardState.NEW] it pre-fills the card with the last saved body weight,
+     * or [DEFAULT_BODY_WEIGHT_KG] when no valid measurement exists.
+     */
     private val currentMeasurement: StateFlow<Measurement> =
         combine(idMeasurement, measurements, measurementCardState) { id, m, mcs ->
-            if (mcs == MeasurementCardState.EDIT) {
-                m.find { it.id == id } ?: Measurement()
-            } else Measurement()
+            when (mcs) {
+                MeasurementCardState.EDIT -> m.find { it.id == id } ?: Measurement()
+                MeasurementCardState.NEW -> Measurement(
+                    bodyWeight = m.lastSavedBodyWeight() ?: Weight.kilograms(DEFAULT_BODY_WEIGHT_KG)
+                )
+            }
         }
             .distinctUntilChanged()
             .stateIn(
@@ -221,3 +239,13 @@ class MeasurementScreenViewModel @Inject constructor(
         }
     }
 }
+
+/**
+ * Returns the body weight of the most recently recorded measurement (by [Measurement.date]),
+ * or `null` when no measurement with a valid (non-zero) weight exists.
+ *
+ * Zero-weight entries are ignored so degenerate rows cannot pre-fill the form with a value
+ * that would keep the save action disabled.
+ */
+private fun List<Measurement>.lastSavedBodyWeight(): Weight? =
+    maxByOrNull { it.date }?.bodyWeight?.takeIf { it.inKilograms != 0.0 }

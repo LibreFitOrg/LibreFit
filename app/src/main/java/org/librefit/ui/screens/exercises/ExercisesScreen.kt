@@ -9,11 +9,14 @@
 package org.librefit.ui.screens.exercises
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,51 +24,52 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavHostController
 import coil3.compose.AsyncImage
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import org.koin.androidx.compose.koinViewModel
 import org.librefit.R
 import org.librefit.db.entity.ExerciseDC
 import org.librefit.enums.exercise.Category
 import org.librefit.enums.exercise.Equipment
 import org.librefit.enums.exercise.FilterValue
 import org.librefit.enums.userPreferences.ThemeMode
-import org.librefit.nav.Route
 import org.librefit.ui.components.LibreFitLazyColumn
 import org.librefit.ui.components.LibreFitScaffold
 import org.librefit.ui.components.animations.NoResultLottie
@@ -77,14 +81,16 @@ import org.librefit.ui.theme.LibreFitTheme
 import org.librefit.util.Formatter.exerciseEnumToStringId
 
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.ExercisesScreen(
     addExercises: Boolean,
-    navController: NavHostController,
     sharedViewModel: SharedViewModel,
+    onNavigateBack: () -> Unit,
+    onNavigateToInfoExercise: (ExerciseDC) -> Unit,
+    onNavigateToEditExercise: () -> Unit,
+    onNavigateToSupportScreen: () -> Unit,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    viewModel: ExercisesScreenViewModel = hiltViewModel()
+    viewModel: ExercisesScreenViewModel = koinViewModel()
 ) {
 
     val filteredExerciseList by viewModel.filteredExerciseList.collectAsStateWithLifecycle()
@@ -113,7 +119,7 @@ fun SharedTransitionScope.ExercisesScreen(
             text = stringResource(R.string.quit_adding_exercises_text),
             confirmText = stringResource(R.string.quit_dialog),
             onConfirm = {
-                navController.navigateUp()
+                onNavigateBack()
                 showConfirmDialog = false
             },
             onDismiss = { showConfirmDialog = false }
@@ -122,7 +128,7 @@ fun SharedTransitionScope.ExercisesScreen(
 
     val actions = remember {
         if (addExercises) persistentListOf({
-            navController.navigateUp()
+            onNavigateBack()
             sharedViewModel.setSelectedExercisesList(selectedExercisesList.map { it.toEntity() })
         }) else persistentListOf()
     }
@@ -140,20 +146,15 @@ fun SharedTransitionScope.ExercisesScreen(
         updateQuery = viewModel::updateQuery,
         updateFilter = viewModel::updateFilter,
         actions = actions,
-        navigateBack = navController::navigateUp,
-        navigateToInfoExercise = {
-            navController.navigate(Route.InfoExerciseScreen(0L, it.id)) { launchSingleTop = true }
-        },
+        navigateBack = onNavigateBack,
+        navigateToInfoExercise = onNavigateToInfoExercise,
         navigateToEditExercise = {
-            navController.navigate(
-                if (isSupporter) Route.EditExerciseScreen() else Route.SupportScreen(supporterInfo = true)
-            ) { launchSingleTop = true }
+            if (isSupporter) onNavigateToEditExercise() else onNavigateToSupportScreen()
         }
     )
 
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun SharedTransitionScope.ExercisesScreenContent(
     addExercises: Boolean,
@@ -173,9 +174,6 @@ private fun SharedTransitionScope.ExercisesScreenContent(
 ) {
 
 
-    var isFilterExpanded by rememberSaveable { mutableStateOf(false) }
-
-
     LibreFitScaffold(
         title = AnnotatedString(stringResource(id = R.string.exercises)),
         navigateBack = navigateBack,
@@ -189,51 +187,100 @@ private fun SharedTransitionScope.ExercisesScreenContent(
         LibreFitLazyColumn(
             innerPadding = innerPadding
         ) {
-            // Search bar
+            // search bar + filters
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                ) {
-                    TextField(
-                        value = query,
-                        modifier = Modifier.fillMaxWidth(),
-                        onValueChange = updateQuery,
-                        shape = CircleShape,
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_search),
-                                contentDescription = stringResource(R.string.search_exercise_field)
-                            )
-                        },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { updateQuery("") }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_cancel),
-                                        contentDescription = stringResource(R.string.delete)
-                                    )
+                val searchBarState = rememberSearchBarState()
+                val textFieldState = rememberTextFieldState(query)
+                val interactionSource = remember { MutableInteractionSource() }
+                val isFocused by interactionSource.collectIsFocusedAsState()
+
+                // Context controllers for clearing focus and dismissing the keyboard
+                val focusManager = LocalFocusManager.current
+                val keyboardController = LocalSoftwareKeyboardController.current
+
+                val hasQuery = textFieldState.text.isNotEmpty()
+                val isSearchActive = isFocused || hasQuery
+
+                // Central exit search action
+                val onExitSearch: () -> Unit = {
+                    textFieldState.edit { replace(0, length, "") }
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                }
+
+                // Intercept system back gesture when searching
+                BackHandler(enabled = isSearchActive) {
+                    onExitSearch()
+                }
+
+                // Width animation for search bar
+                val animatedHorizontalPadding by animateDpAsState(
+                    targetValue = if (isSearchActive) 4.dp else 16.dp,
+                    label = "SearchBarWidthAnimation"
+                )
+
+                // The input is the single writer of the query; the ViewModel deduplicates and debounces it.
+                LaunchedEffect(textFieldState) {
+                    snapshotFlow { textFieldState.text }
+                        .collect { text -> updateQuery(text.toString()) }
+                }
+
+
+                Column {
+                    ElevatedCard(
+                        modifier = Modifier.padding(horizontal = animatedHorizontalPadding),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    ) {
+                        Surface(
+                            shape = SearchBarDefaults.inputFieldShape,
+                            color = SearchBarDefaults.colors().containerColor,
+                            tonalElevation = SearchBarDefaults.TonalElevation,
+                            shadowElevation = SearchBarDefaults.ShadowElevation,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            SearchBarDefaults.InputField(
+                                textFieldState = textFieldState,
+                                searchBarState = searchBarState,
+                                interactionSource = interactionSource,
+                                onSearch = {
+                                    // Hide keyboard when IME search action is tapped
+                                    focusManager.clearFocus()
+                                    keyboardController?.hide()
+                                },
+                                placeholder = { Text(stringResource(R.string.search_exercise_field)) },
+                                leadingIcon = {
+                                    // Animated transition between Search icon and Back button
+                                    AnimatedContent(
+                                        targetState = hasQuery,
+                                        label = "LeadingIconCrossfade"
+                                    ) { showBackArrow ->
+                                        if (showBackArrow) {
+                                            IconButton(onClick = onExitSearch) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_arrow_back),
+                                                    contentDescription = stringResource(R.string.navigate_back)
+                                                )
+                                            }
+                                        } else {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_search),
+                                                contentDescription = stringResource(R.string.search_exercise_field)
+                                            )
+                                        }
+                                    }
                                 }
-                            }
-                        },
-                        label = { Text(text = stringResource(id = R.string.search_exercise_field)) },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            disabledIndicatorColor = Color.Transparent
-                        )
-                    )
+                            )
+                        }
+                    }
                 }
             }
 
-            // Card to let the user filter the exercises list
             item {
-                FiltersCard(
-                    isFilterExpanded = isFilterExpanded,
-                    updateCardExpansion = { isFilterExpanded = !isFilterExpanded },
-                    updateFilter = updateFilter,
-                    filterValue = filterValue
+                // Filter chips row (M3 FilterChip pattern) directly under the search field.
+                // Each chip opens one DropdownMenu anchored to itself; values live-apply.
+                ExerciseFilterChips(
+                    filterValue = filterValue,
+                    onFilterChange = updateFilter,
                 )
             }
 
@@ -274,7 +321,7 @@ private fun SharedTransitionScope.ExercisesScreenContent(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
+
 @Composable
 private fun SharedTransitionScope.ItemExerciseDC(
     modifier: Modifier,
@@ -295,7 +342,7 @@ private fun SharedTransitionScope.ItemExerciseDC(
                 onInfo()
             }
         },
-        shapes = ToggleButtonDefaults.shapes(
+        shapes = ToggleButtonShapes(
             shape = MaterialTheme.shapes.extraLargeIncreased,
             pressedShape = MaterialTheme.shapes.extraSmall,
             checkedShape = MaterialTheme.shapes.medium
@@ -370,8 +417,7 @@ private fun SharedTransitionScope.ItemExerciseDC(
 }
 
 
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Preview(device = "id:medium_phone")
+@Preview
 @Composable
 private fun ExercisesScreenPreview() {
     var query by remember { mutableStateOf("running") }

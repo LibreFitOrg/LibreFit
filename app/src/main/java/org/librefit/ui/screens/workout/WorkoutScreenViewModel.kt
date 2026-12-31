@@ -8,11 +8,8 @@
 
 package org.librefit.ui.screens.workout
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
-import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.FlowPreview
@@ -35,8 +32,6 @@ import org.librefit.db.relations.WorkoutWithExercisesAndSets
 import org.librefit.db.repository.DatasetRepository
 import org.librefit.db.repository.UserPreferencesRepository
 import org.librefit.db.repository.WorkoutRepository
-import org.librefit.di.qualifiers.IoDispatcher
-import org.librefit.di.qualifiers.MainDispatcher
 import org.librefit.enums.PreviousPerformanceSet
 import org.librefit.enums.SetMode
 import org.librefit.enums.WorkoutState
@@ -56,22 +51,21 @@ import org.librefit.ui.models.mappers.toEntity
 import org.librefit.ui.models.mappers.toUi
 import org.librefit.ui.models.moveExercise
 import org.librefit.ui.models.withNormalizedExercisePositions
-import javax.inject.Inject
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(FlowPreview::class)
-@HiltViewModel
-class WorkoutScreenViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+class WorkoutScreenViewModel(
+    route: Route.WorkoutScreen,
     private val userPreferences: UserPreferencesRepository,
     private val workoutServiceManager: WorkoutServiceManager,
     private val workoutRepository: WorkoutRepository,
     private val datasetRepository: DatasetRepository,
     private val soundPlayer: SoundPlayer,
-    @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    @param:MainDispatcher private val mainDispatcher: CoroutineDispatcher
+    private val ioDispatcher: CoroutineDispatcher,
+    private val mainDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+
     private val _idsOfSetsWithStopwatchNotStartedAtLeastOnce =
         MutableStateFlow<Set<Long>>(emptySet())
     val idsOfSetsWithStopwatchNotStartedAtLeastOnce =
@@ -107,7 +101,7 @@ class WorkoutScreenViewModel @Inject constructor(
         }
     }
 
-    private val workoutId = savedStateHandle.toRoute<Route.WorkoutScreen>().workoutId
+    private val workoutId = route.workoutId
 
 
     private val _workout = MutableStateFlow(UiWorkout())
@@ -194,11 +188,6 @@ class WorkoutScreenViewModel @Inject constructor(
     // A Job to hold the running set's stopwatch coroutine
     private var stopwatchJob: Job? = null
 
-    override fun onCleared() {
-        super.onCleared()
-        stopwatchJob?.cancel()
-    }
-
     init {
         viewModelScope.launch {
             if (workoutId != 0L) {
@@ -234,7 +223,7 @@ class WorkoutScreenViewModel @Inject constructor(
                 if (runningSetId != null) {
                     exercises.value.flatMap { it.sets }.find { it.id == runningSetId }?.let {
                         // Launch a new coroutine for the timer and assign it to the Job.
-                        stopwatchJob = launch { startSetStopwatch(it) }
+                        stopwatchJob = this@launch.launch { startSetStopwatch(it) }
                     }
                 }
             }
@@ -324,6 +313,9 @@ class WorkoutScreenViewModel @Inject constructor(
     }
 
     fun updateSetReps(reps: Int, id: Long) {
+        if (exercises.value.firstOrNull { e -> e.sets.any { it.id == id } }
+                ?.sets?.firstOrNull { it.id == id }?.reps == reps
+        ) return
         _exercises.update { currentExercises ->
             currentExercises.map { exercise ->
                 if (exercise.sets.any { it.id == id }) {
@@ -339,6 +331,9 @@ class WorkoutScreenViewModel @Inject constructor(
     }
 
     fun updateSetLoad(load: Weight, id: Long) {
+        if (exercises.value.firstOrNull { e -> e.sets.any { it.id == id } }
+                ?.sets?.firstOrNull { it.id == id }?.load == load
+        ) return
         _exercises.update { currentExercises ->
             currentExercises.map { exercise ->
                 if (exercise.sets.any { it.id == id }) {
@@ -391,6 +386,7 @@ class WorkoutScreenViewModel @Inject constructor(
     }
 
     fun updateExerciseNotes(notes: String, id: Long) {
+        if (exercises.value.firstOrNull { it.exercise.id == id }?.exercise?.notes == notes) return
         _exercises.update { currentExercises ->
             currentExercises.map { eWs ->
                 if (eWs.exercise.id == id) eWs.copy(exercise = eWs.exercise.copy(notes = notes)) else eWs
@@ -461,6 +457,18 @@ class WorkoutScreenViewModel @Inject constructor(
     private var initialRestTime = 1
     private var isFocused = true
 
+    /**
+     * One-way latch set when the workout service is explicitly stopped (Back).
+     *
+     * Navigating back disposes the screen, which fires
+     * `onPauseOrDispose { updateFocus(false) }` *after* [stopWorkoutService].
+     * Without this latch that dispose callback would resurrect the just-stopped
+     * service (previously via `startForegroundService()`, crashing with
+     * `ForegroundServiceDidNotStartInTimeException`). Forward navigation does
+     * not set the latch, so the running service still learns it lost focus.
+     */
+    private var isServiceStopped = false
+
 
     init {
         workoutServiceManager.startStopwatch()
@@ -493,10 +501,16 @@ class WorkoutScreenViewModel @Inject constructor(
     /**
      * It ensures that [WorkoutService] sends an alert notification only when the app is not focused
      * so only when [isFocused] is `false`
+     *
+     * The local [isFocused] flag always updates (it also gates the rest-timer
+     * sound and DB sync below); only the service call is suppressed once the
+     * service has been stopped via [stopWorkoutService].
      */
     fun updateFocus(isFocused: Boolean) {
         this.isFocused = isFocused
-        workoutServiceManager.updateFocus(isFocused)
+        if (!isServiceStopped) {
+            workoutServiceManager.updateFocus(isFocused)
+        }
     }
 
 
@@ -518,6 +532,7 @@ class WorkoutScreenViewModel @Inject constructor(
         )
 
     fun stopWorkoutService() {
+        isServiceStopped = true
         workoutServiceManager.stopService()
     }
 
@@ -551,7 +566,7 @@ class WorkoutScreenViewModel @Inject constructor(
             // Observe workout and exercises only, ignoring timeElapsed to avoid frequent resets
             combine(workout, exercises) { w, e -> w to e }
                 .debounce(2000.milliseconds)
-                .collect { (w, e) ->
+                .collect { [w, e] ->
                     // Do not save when user navigates away
                     if (isFocused) {
                         saveRunningWorkout(Triple(w, e, timeElapsed.value))
@@ -563,7 +578,7 @@ class WorkoutScreenViewModel @Inject constructor(
     private val _runningWorkoutId = MutableStateFlow(0L)
     val runningWorkoutId = _runningWorkoutId.asStateFlow()
     suspend fun saveRunningWorkout(state: Triple<UiWorkout, List<UiExerciseWithSets>, Int>) {
-        val (w, e, t) = state
+        val [w, e, t] = state
         _runningWorkoutId.update { id ->
             workoutRepository.addWorkoutWithExercisesAndSets(
                 WorkoutWithExercisesAndSets(
@@ -588,4 +603,12 @@ class WorkoutScreenViewModel @Inject constructor(
     val dismissScrollWheelInputAutomatically = userPreferences.dismissScrollWheelInputAutomatically
 
     val displayExercisesImages = userPreferences.showExercisesImages
+
+    val defaultBarWeight = userPreferences.defaultBarWeight
+
+    fun saveDefaultBarWeight(value: Double) {
+        viewModelScope.launch {
+            userPreferences.saveDefaultBarWeight(value)
+        }
+    }
 }

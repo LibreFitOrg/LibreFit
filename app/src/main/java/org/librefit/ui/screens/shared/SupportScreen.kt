@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
@@ -35,11 +38,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -53,8 +58,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.collectLatest
 import org.librefit.R
 import org.librefit.enums.supporter.SupporterVerificationResult
 import org.librefit.enums.userPreferences.ThemeMode
@@ -72,7 +76,7 @@ import org.librefit.util.SupporterVerifier
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SupportScreen(
-    navHostController: NavHostController,
+    onNavigateBack: () -> Unit,
     supporterInfo: Boolean = false,
     isSupporter: Boolean = false,
     updateIsSupporter: (Boolean) -> Unit = {}
@@ -103,7 +107,7 @@ fun SupportScreen(
     }
 
     LibreFitScaffold(
-        navigateBack = navHostController::navigateUp
+        navigateBack = onNavigateBack
     ) { innerPadding ->
         LibreFitLazyColumn(
             innerPadding = innerPadding, lazyListState = lazyListState
@@ -338,7 +342,7 @@ fun SupportScreen(
                                     textAlign = TextAlign.Center
                                 )
 
-                                var code by rememberSaveable { mutableStateOf("") }
+                                val codeTextFieldState = rememberTextFieldState()
 
                                 var verificationCodeStatus by rememberSaveable {
                                     mutableStateOf<SupporterVerificationResult?>(
@@ -346,16 +350,18 @@ fun SupportScreen(
                                     )
                                 }
 
+                                LaunchedEffect(codeTextFieldState) {
+                                    snapshotFlow { codeTextFieldState.text.toString() }.collectLatest {
+                                        verificationCodeStatus = null
+                                    }
+                                }
+
                                 val clipboardManager = LocalClipboard.current
 
                                 OutlinedTextField(
-                                    value = code,
+                                    state = codeTextFieldState,
                                     label = {
                                         Text(stringResource(R.string.insert_code))
-                                    },
-                                    onValueChange = {
-                                        verificationCodeStatus = null
-                                        code = it
                                     },
                                     shape = MaterialTheme.shapes.large,
                                     modifier = Modifier.fillMaxWidth(),
@@ -377,19 +383,21 @@ fun SupportScreen(
                                         IconButton(
                                             onClick = {
                                                 verificationCodeStatus = null
-                                                code = if (code.isNotBlank()) {
-                                                    ""
+                                                if (codeTextFieldState.text.isNotBlank()) {
+                                                    codeTextFieldState.clearText()
                                                 } else {
-                                                    clipboardManager.nativeClipboardManager.primaryClip?.getItemAt(
-                                                        0
-                                                    )?.text?.toString() ?: ""
+                                                    codeTextFieldState.setTextAndPlaceCursorAtEnd(
+                                                        clipboardManager.nativeClipboardManager.primaryClip?.getItemAt(
+                                                            0
+                                                        )?.text?.toString() ?: ""
+                                                    )
                                                 }
                                             }
                                         ) {
                                             Icon(
-                                                painter = painterResource(if (code.isNotBlank()) R.drawable.ic_cancel else R.drawable.ic_paste),
+                                                painter = painterResource(if (codeTextFieldState.text.isNotBlank()) R.drawable.ic_cancel else R.drawable.ic_paste),
                                                 contentDescription = stringResource(
-                                                    if (code.isNotBlank()) R.string.delete else R.string.paste
+                                                    if (codeTextFieldState.text.isNotBlank()) R.string.delete else R.string.paste
                                                 )
                                             )
                                         }
@@ -397,9 +405,10 @@ fun SupportScreen(
                                 )
                                 LibreFitButton(
                                     text = stringResource(R.string.verify_code),
-                                    enabled = code.isNotBlank(),
+                                    enabled = codeTextFieldState.text.isNotBlank(),
                                     onClick = {
-                                        SupporterVerifier.verifyCode(code = code).let {
+                                        SupporterVerifier.verifyCode(code = codeTextFieldState.text.toString())
+                                            .let {
                                             verificationCodeStatus = it
                                             updateIsSupporter(
                                                 it == SupporterVerificationResult.VALID_CODE
@@ -479,7 +488,7 @@ private fun SupportScreenPreview() {
 
     LibreFitTheme(dynamicColor = false, themeMode = ThemeMode.DARK) {
         SupportScreen(
-            navHostController = rememberNavController(),
+            onNavigateBack = {},
             supporterInfo = true,
             isSupporter = isSupporter,
             updateIsSupporter = { isSupporter = true })

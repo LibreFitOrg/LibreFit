@@ -10,8 +10,10 @@ package org.librefit.services
 
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
-import dagger.hilt.android.AndroidEntryPoint
+import androidx.core.app.ServiceCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,15 +24,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.librefit.enums.WorkoutServiceActions
 import org.librefit.helpers.NotificationHelper
-import org.librefit.services.WorkoutService.Companion.EXTRA_ADD_TEN_SECONDS
-import org.librefit.services.WorkoutService.Companion.EXTRA_INITIAL_REST_TIME
-import org.librefit.services.WorkoutService.Companion.EXTRA_IS_FOCUSED
-import org.librefit.services.WorkoutService.Companion.isStopwatchPaused
-import org.librefit.services.WorkoutService.Companion.restTime
-import org.librefit.services.WorkoutService.Companion.timeElapsed
-import javax.inject.Inject
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -60,7 +56,13 @@ import kotlin.time.Duration.Companion.milliseconds
  * - [WorkoutServiceActions.ADD_TEN_SECONDS_TO_REST_TIMER]: Adds ten seconds to rest timer with [modifyRestTimer].
  * - [WorkoutServiceActions.SUBTRACT_TEN_SECONDS_TO_REST_TIMER]: Subtract ten seconds to rest timer with [modifyRestTimer].
  * - [WorkoutServiceActions.WORKOUT_FOCUS]: Updates [isFocused] based on the focus state of [org.librefit.ui.screens.workout.WorkoutScreen].
- * - [WorkoutServiceActions.STOP_SERVICE]: It calls [stopService] and resets all timers.
+ *
+ * Stopping is not an action: `WorkoutServiceManager.stopService()` calls
+ * `Context.stopService()`, and this service resets all timers in [onDestroy].
+ * Only [WorkoutServiceActions.START_STOPWATCH] promotes to the foreground;
+ * any other action arriving while the service is not foreground (i.e. it was
+ * already stopped) is dropped and the fresh instance stops itself, so a stale
+ * update can never resurrect an orphan foreground service.
  *
  * ## Lifecycle
  * - [onBind]: Returns null as this service is not bound to any component.
@@ -70,7 +72,6 @@ import kotlin.time.Duration.Companion.milliseconds
  * The service uses [NotificationHelper] to create and manage notifications.
  */
 
-@AndroidEntryPoint
 class WorkoutService : Service() {
 
     // A lifecycle-aware scope for the entire service
@@ -96,29 +97,55 @@ class WorkoutService : Service() {
     private var initialRestTime = 0
     private var isFocused = true
 
-    @Inject
-    lateinit var notificationHelper: NotificationHelper
+    /**
+     * Whether this service is currently promoted to the foreground.
+     *
+     * Only [WorkoutServiceActions.START_STOPWATCH] — the single action sent via
+     * `startForegroundService()` — promotes. Every other action is an update to
+     * the already-running foreground service; if one arrives while this is
+     * `false` the service was already stopped, and the update is dropped (see
+     * [onStartCommand]) rather than resurrecting an orphan foreground service.
+     */
+    private var isForeground = false
+
+    private val notificationHelper: NotificationHelper by inject()
 
     override fun onBind(intent: Intent?): IBinder? {
         return null
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        stopwatchJob?.cancel()
+        restTimerJob?.cancel()
+        _timeElapsed.update { 0 }
+        _restTime.update { 0 }
+        initialRestTime = 0
+        isForeground = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
         serviceScope.cancel()
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = WorkoutServiceActions.entries.find { it.string == intent?.action }
             ?: WorkoutServiceActions.START_STOPWATCH
+        // Only START promotes: it is the sole action sent via
+        // `startForegroundService()`, and the system throws
+        // `ForegroundServiceDidNotStartInTimeException` if such a start is not
+        // followed by `startForeground()` (this includes the START_STICKY
+        // null-intent redelivery above, which defaults to START_STOPWATCH).
+        // Updates must not promote: they are meant for the already-running
+        // foreground service, so one arriving while not foreground targets an
+        // already-stopped service. Drop it and stop this fresh instance
+        // instead of resurrecting an orphan foreground service nobody owns.
+        if (action == WorkoutServiceActions.START_STOPWATCH) {
+            promoteToForeground()
+        } else if (!isForeground) {
+            stopSelf(startId)
+            return START_STICKY
+        }
         when (action) {
-            WorkoutServiceActions.START_STOPWATCH -> {
-                startStopwatch()
-                startForeground(
-                    NotificationHelper.WORKOUT_NOTIFICATION_ID,
-                    notificationHelper.createWorkoutNotification()
-                )
-            }
+            WorkoutServiceActions.START_STOPWATCH -> startStopwatch()
 
             WorkoutServiceActions.PAUSE_STOPWATCH -> pauseStopwatch()
             WorkoutServiceActions.START_REST_TIMER -> {
@@ -143,7 +170,6 @@ class WorkoutService : Service() {
                 isFocused = intent?.getBooleanExtra(EXTRA_IS_FOCUSED, true) != false
             }
 
-            WorkoutServiceActions.STOP_SERVICE -> stopService()
             WorkoutServiceActions.SET_ELAPSED_TIME -> {
                 _timeElapsed.update {
                     it + (intent?.getIntExtra(EXTRA_SET_ELAPSED_TIME, 0) ?: 0)
@@ -154,14 +180,25 @@ class WorkoutService : Service() {
         return START_STICKY
     }
 
-    fun stopService() {
-        stopwatchJob?.cancel()
-        restTimerJob?.cancel()
-        _timeElapsed.update { 0 }
-        _restTime.update { 0 }
-        initialRestTime = 0
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+    /**
+     * Promotes this service to the foreground with the ongoing-workout
+     * notification. The type matches the manifest declaration
+     * (`foregroundServiceType="dataSync"`).
+     */
+    private fun promoteToForeground() {
+        ServiceCompat.startForeground(
+            this,
+            NotificationHelper.WORKOUT_NOTIFICATION_ID,
+            notificationHelper.createWorkoutNotification(),
+            // FOREGROUND_SERVICE_TYPE_DATA_SYNC requires API 29; type is
+            // inferred from the manifest on older versions.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            } else {
+                0
+            },
+        )
+        isForeground = true
     }
 
 

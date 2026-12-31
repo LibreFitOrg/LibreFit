@@ -10,7 +10,6 @@ package org.librefit.ui.screens.calendar
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -47,14 +44,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.rememberNavController
+import org.koin.androidx.compose.koinViewModel
 import org.librefit.R
-import org.librefit.enums.pages.TutorialContent
 import org.librefit.enums.userPreferences.ThemeMode
-import org.librefit.nav.Route
 import org.librefit.ui.components.HeadlineText
 import org.librefit.ui.components.LibreFitLazyColumn
 import org.librefit.ui.components.LibreFitScaffold
@@ -66,12 +59,13 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 fun SharedTransitionScope.CalendarScreen(
-    navController: NavHostController,
+    onNavigateBack: () -> Unit,
+    onNavigateToInfoWorkout: (Long) -> Unit,
+    onNavigateToTutorialScreen: () -> Unit,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    viewModel: CalendarScreenViewModel = hiltViewModel()
+    viewModel: CalendarScreenViewModel = koinViewModel()
 ) {
 
     val yearRange by viewModel.yearRange.collectAsStateWithLifecycle()
@@ -94,7 +88,9 @@ fun SharedTransitionScope.CalendarScreen(
         }
 
         CalendarScreenContent(
-            navController = navController,
+            onNavigateBack = onNavigateBack,
+            onNavigateToInfoWorkout = onNavigateToInfoWorkout,
+            onNavigateToTutorialScreen = onNavigateToTutorialScreen,
             datePickerState = datePickerState,
             workoutsFromDate = workoutsFromDate,
             animatedVisibilityScope = animatedVisibilityScope
@@ -102,22 +98,20 @@ fun SharedTransitionScope.CalendarScreen(
     }
 }
 
-@OptIn(
-    ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class,
-    ExperimentalMaterial3ExpressiveApi::class
-)
 @Composable
 private fun SharedTransitionScope.CalendarScreenContent(
-    navController: NavHostController,
+    onNavigateBack: () -> Unit,
+    onNavigateToInfoWorkout: (Long) -> Unit,
+    onNavigateToTutorialScreen: () -> Unit,
     datePickerState: DatePickerState,
     workoutsFromDate: List<UiWorkout>,
     animatedVisibilityScope: AnimatedVisibilityScope
 ) {
     LibreFitScaffold(
         title = AnnotatedString(stringResource(R.string.calendar)),
-        navigateBack = navController::navigateUp
+        navigateBack = onNavigateBack
     ) { innerPadding ->
-        LibreFitLazyColumn(innerPadding) {
+        LibreFitLazyColumn(innerPadding = innerPadding) {
             item {
                 DatePicker(
                     modifier = Modifier.clip(MaterialTheme.shapes.large),
@@ -148,11 +142,7 @@ private fun SharedTransitionScope.CalendarScreenContent(
                                 textAlign = TextAlign.Center,
                             )
                             IconButton(
-                                onClick = {
-                                    navController.navigate(Route.TutorialScreen(TutorialContent.COMPLETE_WORKOUT)) {
-                                        launchSingleTop = true
-                                    }
-                                }
+                                onClick = onNavigateToTutorialScreen
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_help),
@@ -167,11 +157,7 @@ private fun SharedTransitionScope.CalendarScreenContent(
             items(workoutsFromDate) { workout ->
                 ElevatedCard(
                     shape = MaterialTheme.shapes.extraLarge,
-                    onClick = {
-                        navController.navigate(Route.InfoWorkoutScreen(workoutId = workout.id)) {
-                            launchSingleTop = true
-                        }
-                    },
+                    onClick = { onNavigateToInfoWorkout(workout.id) },
                     modifier = Modifier
                         .sharedBounds(
                             sharedContentState = rememberSharedContentState(workout.id),
@@ -223,11 +209,7 @@ private fun SharedTransitionScope.CalendarScreenContent(
                             }
                             IconButton(
                                 shapes = IconButtonDefaults.shapes(),
-                                onClick = {
-                                    navController.navigate(Route.InfoWorkoutScreen(workoutId = workout.id)) {
-                                        launchSingleTop = true
-                                    }
-                                },
+                                onClick = { onNavigateToInfoWorkout(workout.id) },
                             ) {
                                 Icon(
                                     painterResource(R.drawable.ic_info),
@@ -242,7 +224,6 @@ private fun SharedTransitionScope.CalendarScreenContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Preview
 @Composable
 private fun CalendarScreenPreview() {
@@ -250,7 +231,9 @@ private fun CalendarScreenPreview() {
         SharedTransitionLayout {
             AnimatedVisibility(visible = true) {
                 CalendarScreenContent(
-                    navController = rememberNavController(),
+                    onNavigateBack = {},
+                    onNavigateToInfoWorkout = {},
+                    onNavigateToTutorialScreen = {},
                     datePickerState = rememberDatePickerState(),
                     workoutsFromDate = listOf(),
                     animatedVisibilityScope = this,
