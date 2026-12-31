@@ -16,9 +16,9 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -80,7 +80,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -152,7 +151,12 @@ import kotlin.time.Duration.Companion.seconds
  * @param isCollapsed When `true`, the card collapses its editable body to provide clearer reorder feedback. So it's true only when reordering one of exercises in the list.
  * @param dragHandleModifier Modifier applied to the optional drag handle.
  * @param onReorderRequest A lambda triggered when the `reorder` option from dropdown menu is pressed.
- * @param isDragging when `true`, it applies a shadow to further emphasize with a shadow that the card is dragged.
+ * @param interactionSource Optional [MutableInteractionSource] shared with the host's
+ * `draggableHandle`, which emits `DragInteraction.Start` while this card is dragged. Forwarded
+ * to the card so Material 3 animates the token dragged elevation (1.dp → 8.dp); `null` keeps
+ * the card at its rest elevation (e.g. previews). Click handling is a no-op: every control
+ * inside the card is independently clickable, and `enabled` must stay `true` even while
+ * collapsed so the card never resolves disabled colors during reorder.
  * @param useScrollWheelForInput If `true`, [InputModalBottomSheet] appears instead of keyboard
  * @param dismissScrollWheelInputAutomatically If both this and [useScrollWheelForInput] are `true`, the [InputModalBottomSheet] will be dismissed automatically after first edit.
  * @param showExercisesImages If `true`, it shows image of exercise
@@ -213,7 +217,7 @@ fun SharedTransitionScope.ExerciseCard(
     onDelete: (Long) -> Unit,
     isCollapsed: Boolean = false,
     dragHandleModifier: Modifier = Modifier,
-    isDragging: Boolean,
+    interactionSource: MutableInteractionSource? = null,
     useScrollWheelForInput: Boolean,
     dismissScrollWheelInputAutomatically: Boolean,
     showExercisesImages: Boolean?,
@@ -234,11 +238,6 @@ fun SharedTransitionScope.ExerciseCard(
     onSizeTransitionChange: (Boolean) -> Unit = {},
 ) {
     val unit = autoUnitSuffix()
-
-    val elevation by animateDpAsState(
-        targetValue = if (isDragging) 10.dp else 0.dp,
-        label = "drag_elevation"
-    )
 
     var showMenu by rememberSaveable { mutableStateOf(false) }
 
@@ -267,11 +266,11 @@ fun SharedTransitionScope.ExerciseCard(
 
     val shape = MaterialTheme.shapes.extraLarge
     ElevatedCard(
-        modifier = modifier.shadow(
-            elevation = elevation,
-            shape = shape
-        ),
-        shape = shape
+        onClick = {},
+        interactionSource = interactionSource,
+        modifier = modifier,
+        shape = shape,
+        elevation = CardDefaults.elevatedCardElevation(),
     ) {
         Column(
             modifier = Modifier
@@ -324,22 +323,22 @@ fun SharedTransitionScope.ExerciseCard(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Column {
-                    AnimatedContent(
-                        targetState = isCollapsed,
-                        label = "DragHandleTransition",
-                    ) { isReordering ->
-                        if (isReordering) {
-                            IconButton(
-                                modifier = dragHandleModifier,
-                                onClick = {}
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_drag_handle),
-                                    contentDescription = stringResource(R.string.reorder)
-                                )
-                            }
-                        } else {
+                AnimatedContent(
+                    targetState = isCollapsed,
+                    label = "DragHandleTransition",
+                ) { isReordering ->
+                    if (isReordering) {
+                        IconButton(
+                            modifier = dragHandleModifier,
+                            onClick = {}
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_drag_handle),
+                                contentDescription = stringResource(R.string.reorder)
+                            )
+                        }
+                    } else {
+                        Box {
                             IconButton(
                                 onClick = { showMenu = true }
                             ) {
@@ -350,35 +349,37 @@ fun SharedTransitionScope.ExerciseCard(
                             }
                             DropdownMenuPopup(
                                 expanded = showMenu,
-                                onDismissRequest = { showMenu = false }) {
+                                onDismissRequest = { showMenu = false }
+                            ) {
                                 DropdownMenuGroup(
-                                    shapes = MenuDefaults.groupShape(0, 1) // Top-level group shape
+                                    shapes = MenuDefaults.groupShape(0, 1)
                                 ) {
-                                    // MenuDefaults.Label { Text("Header") }
                                     DropdownMenuItem(
+                                        onClick = {
+                                            showMenu = false
+                                            onReorderRequest()
+                                        },
                                         text = { Text(stringResource(R.string.reorder)) },
+                                        shape = MenuDefaults.leadingItemShape,
                                         leadingIcon = {
                                             Icon(
-                                                painterResource(R.drawable.ic_reorder),
-                                                stringResource(R.string.reorder)
+                                                painter = painterResource(R.drawable.ic_reorder),
+                                                contentDescription = null
                                             )
-                                        },
-                                        onClick = {
-                                            onReorderRequest()
-                                            showMenu = false
                                         }
                                     )
                                     DropdownMenuItem(
+                                        onClick = {
+                                            showMenu = false
+                                            onDelete(exerciseWithSets.exercise.id)
+                                        },
                                         text = { Text(stringResource(R.string.delete)) },
+                                        shape = MenuDefaults.trailingItemShape,
                                         leadingIcon = {
                                             Icon(
-                                                painterResource(R.drawable.ic_delete),
-                                                stringResource(R.string.delete)
+                                                painter = painterResource(R.drawable.ic_delete),
+                                                contentDescription = null
                                             )
-                                        },
-                                        onClick = {
-                                            onDelete(exerciseWithSets.exercise.id)
-                                            showMenu = false
                                         }
                                     )
                                 }
@@ -441,12 +442,6 @@ fun SharedTransitionScope.ExerciseCard(
                         var showSlider by rememberSaveable { mutableStateOf(false) }
                         val haptic = LocalHapticFeedback.current
 
-                        // Manually trigger haptics when the discrete step changes during a drag
-                        LaunchedEffect(sliderState.value) {
-                            if (sliderState.isDragging) {
-                                haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                            }
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceAround,
@@ -486,7 +481,16 @@ fun SharedTransitionScope.ExerciseCard(
                         AnimatedVisibility(visible = showSlider) {
                             Slider(
                                 state = sliderState,
-                                onValueChange = {},
+                                // SliderState is controlled: write the gesture's candidate value back,
+                                // otherwise the thumb never moves (SliderState API contract).
+                                onValueChange = {
+                                    sliderState.value = it
+                                    // Tick once per discrete step crossed during a drag
+                                    // (onValueChange only fires when the snapped value changes).
+                                    if (sliderState.isDragging) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    }
+                                },
                                 onValueChangeFinished = {
                                     // Only hit the ViewModel when the user finishes dragging/clicking
                                     updateExerciseRestTime(
@@ -575,11 +579,11 @@ fun SharedTransitionScope.ExerciseCard(
                                         CheckableDropdownMenuItem(
                                             checked = isSelected,
                                             onCheckedChange = {
+                                                expanded = false
                                                 updateExerciseSetMode(
                                                     mode,
                                                     exerciseWithSets.exercise.id
                                                 )
-                                                expanded = false
                                             },
                                             text = {
                                                 Text(
@@ -590,14 +594,6 @@ fun SharedTransitionScope.ExerciseCard(
                                                     )
                                                 )
                                             },
-                                            trailingContent = if (exerciseWithSets.exercise.setMode == mode) {
-                                                {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.ic_check),
-                                                        contentDescription = stringResource(R.string.checkbox)
-                                                    )
-                                                }
-                                            } else null,
                                             // Expressive rounded shapes per item position in group
                                             shapes = MenuDefaults.itemShape(index, itemCount),
                                         )
@@ -614,47 +610,22 @@ fun SharedTransitionScope.ExerciseCard(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         )
                     ) {
-                        //Headline set
-                        Row(
-                            modifier = Modifier
-                                .padding(10.dp)
-                                .fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Spacer(Modifier)
-                            if (previousPerformances != null) {
-                                Text(
-                                    text = stringResource(R.string.previous),
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                            }
-                            if (exerciseWithSets.exercise.setMode == SetMode.DURATION) {
-                                Text(
-                                    text = stringResource(R.string.time),
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                            } else {
-                                if (exerciseWithSets.exercise.setMode == SetMode.LOAD ||
-                                    exerciseWithSets.exercise.setMode == SetMode.BODYWEIGHT_WITH_LOAD
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.load) + " (" + unit + ")",
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
-                                }
-                                Text(
-                                    text = stringResource(id = R.string.reps),
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                            }
-                            if (workout) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_check),
-                                    contentDescription = stringResource(R.string.done)
-                                )
-                            }
-                        }
+                        // Shared column spec: header and every set row use identical slots
+                        // (see SetRowColumns) so labels stay aligned over their fields.
+                        val setMode = exerciseWithSets.exercise.setMode
+                        val hasLoad = setMode == SetMode.LOAD ||
+                                setMode == SetMode.BODYWEIGHT_WITH_LOAD
+                        val setRowColumns = SetRowColumns(
+                            previous = if (!previousPerformances.isNullOrEmpty()) 1f else null,
+                            load = if (hasLoad) 1.4f else null,
+                            value = if (setMode == SetMode.DURATION) 1.2f else 1f,
+                        )
+                        SetRowHeader(
+                            columns = setRowColumns,
+                            setMode = setMode,
+                            workout = workout,
+                            unitSuffix = unit,
+                        )
 
                         //Sets
                         Column(modifier = Modifier.animateContentSize()) {
@@ -677,7 +648,8 @@ fun SharedTransitionScope.ExerciseCard(
                                         updateSetReps = updateSetReps,
                                         updateSetLoad = updateSetLoad,
                                         updateSetCompleted = updateSetCompleted,
-                                        applyPreviousSet = applyPreviousSetPerformance
+                                        applyPreviousSet = applyPreviousSetPerformance,
+                                        columns = setRowColumns
                                     )
                                 }
                             }
@@ -756,6 +728,108 @@ fun SharedTransitionScope.ExerciseCard(
     }
 }
 
+/** Fixed set-number slot, shared by header and rows. */
+private val SetNumberSlotWidth = 30.dp
+
+/** Checkbox / done-icon slot (48.dp touch target), shared by header and rows. */
+private val SetTrailingSlotWidth = 48.dp
+
+/** Horizontal inset applied identically to the header row and every set row. */
+private val SetRowHorizontalPadding = 8.dp
+
+private val LoadFieldMaxWidth = 120.dp
+private val ValueFieldMaxWidth = 96.dp
+
+/**
+ * Weighted flexible columns of a set row, shared by the headline and every set row so
+ * labels stay aligned over their fields. A null weight means the column is absent for
+ * the current mode / availability (fixed # and trailing slots are constants above).
+ *
+ * @property previous Weight of the previous-performance column, or null when no previous
+ * performances are shown.
+ * @property load Weight of the load column, or null in BODYWEIGHT / DURATION modes.
+ * @property value Weight of the reps (or time) column.
+ */
+private data class SetRowColumns(
+    val previous: Float?,
+    val load: Float?,
+    val value: Float,
+)
+
+/**
+ * Headline above the sets list. Uses exactly the slots and horizontal padding of a set
+ * row in [Set], so each label is centered over its column.
+ *
+ * @param columns Shared column spec for header and rows.
+ * @param setMode Current set mode, deciding which labels are shown.
+ * @param workout Whether the trailing done column is shown.
+ * @param unitSuffix Unit suffix appended to the load label, e.g. "kg".
+ * @param modifier Modifier applied to the root row.
+ */
+@Composable
+private fun SetRowHeader(
+    columns: SetRowColumns,
+    setMode: SetMode,
+    workout: Boolean,
+    unitSuffix: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = SetRowHorizontalPadding, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(SetNumberSlotWidth))
+        columns.previous?.let { weight ->
+            Box(modifier = Modifier.weight(weight), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.previous),
+                    color = MaterialTheme.colorScheme.secondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        if (setMode == SetMode.DURATION) {
+            Box(modifier = Modifier.weight(columns.value), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.time),
+                    color = MaterialTheme.colorScheme.secondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        } else {
+            columns.load?.let { weight ->
+                Box(modifier = Modifier.weight(weight), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(R.string.load) + " (" + unitSuffix + ")",
+                        color = MaterialTheme.colorScheme.secondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            Box(modifier = Modifier.weight(columns.value), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(id = R.string.reps),
+                    color = MaterialTheme.colorScheme.secondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        if (workout) {
+            Box(
+                modifier = Modifier.width(SetTrailingSlotWidth),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_check),
+                    contentDescription = stringResource(R.string.done),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun Set(
     i: Int,
@@ -774,7 +848,8 @@ private fun Set(
     updateSetLoad: (Weight, Long) -> Unit,
     updateSetCompleted: (Boolean, Long) -> Unit,
     updateIdSetWithRunningStopwatch: (Long?) -> Unit,
-    applyPreviousSet: (Long) -> Unit
+    applyPreviousSet: (Long) -> Unit,
+    columns: SetRowColumns
 ) {
     val unitSystem = LocalUnitSystem.current
 
@@ -981,38 +1056,59 @@ private fun Set(
                     )
                 )
                 .background(backgroundColor)
+                .padding(horizontal = SetRowHorizontalPadding)
                 .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "${i + 1}",
-                color = contentColor,
-                modifier = Modifier.padding(start = 20.dp)
-            )
+            Box(
+                modifier = Modifier.width(SetNumberSlotWidth),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "${i + 1}",
+                    color = contentColor,
+                )
+            }
 
-            previousSet?.let { values ->
-                TextButton(
-                    onClick = { applyPreviousSet(set.id) },
-                    modifier = Modifier.wrapContentWidth()
+            // Reserve the previous-performance slot on every row when the spec has the
+            // column, even if this set has no previous data, so load/reps/time stay
+            // under their header labels.
+            columns.previous?.let { weight ->
+                Box(
+                    modifier = Modifier.weight(weight),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    val (reps, load, time) = values
-                    val text = when (setMode) {
-                        SetMode.LOAD -> "${load.formatToText()}\n* $reps"
-                        SetMode.BODYWEIGHT -> "$reps"
-                        SetMode.BODYWEIGHT_WITH_LOAD -> "${load.formatToText()}\n* $reps"
-                        SetMode.DURATION -> Formatter.formateSecondsInMinutesAndSeconds(time)
+                    previousSet?.let { values ->
+                        TextButton(
+                            onClick = { applyPreviousSet(set.id) }
+                        ) {
+                            val (reps, load, time) = values
+                            val text = when (setMode) {
+                                SetMode.LOAD -> "${load.formatToText()}\n* $reps"
+                                SetMode.BODYWEIGHT -> "$reps"
+                                SetMode.BODYWEIGHT_WITH_LOAD -> "${load.formatToText()}\n* $reps"
+                                SetMode.DURATION -> Formatter.formateSecondsInMinutesAndSeconds(time)
+                            }
+                            Text(
+                                text = text,
+                                color = contentColor,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
-                    Text(
-                        text = text,
-                        color = contentColor,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
 
             if (setMode == SetMode.DURATION) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.weight(columns.value),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
                     if (workout) {
 
                         IconButton(
@@ -1038,11 +1134,18 @@ private fun Set(
                         }
                     }
                     //Time
-                    Box {
+                        // fill = false: take only the width the field needs (up to its max),
+                        // but never more than the cell leaves after the play/pause button, so
+                        // the pair fits the weighted cell instead of overflowing it.
+                        Box(
+                            modifier = Modifier.weight(1f, fill = false),
+                            contentAlignment = Alignment.Center,
+                        ) {
                         OutlinedTextField(
                             shape = MaterialTheme.shapes.large,
-                            modifier = Modifier.width(80.dp),
+                            modifier = Modifier.widthIn(max = ValueFieldMaxWidth),
                             state = timeTextFieldState,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
                             lineLimits = TextFieldLineLimits.SingleLine,
                             inputTransformation = TimeInputTransformation(),
                             outputTransformation = TimeOutputTransformation(),
@@ -1054,7 +1157,11 @@ private fun Set(
                                 focusedTextColor = contentColor,
                                 unfocusedTextColor = contentColor,
                             ),
-                            readOnly = useScrollWheelForInput
+                            readOnly = useScrollWheelForInput,
+                            contentPadding = OutlinedTextFieldDefaults.contentPaddingWithoutLabel(
+                                start = 8.dp,
+                                end = 8.dp,
+                            )
                         )
                         if (useScrollWheelForInput) {
                             Box(
@@ -1074,18 +1181,75 @@ private fun Set(
                             ) { }
                         }
                     }
+                    }
                 }
             } else {
                 if (setMode == SetMode.LOAD || setMode == SetMode.BODYWEIGHT_WITH_LOAD) {
                     //Weight
+                    Box(
+                        modifier = Modifier.weight(columns.load ?: 1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box {
+                            OutlinedTextField(
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier.widthIn(max = LoadFieldMaxWidth),
+                                state = weightTextFieldState,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    textAlign = TextAlign.Center
+                                ),
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                inputTransformation = WeightInputTransformation(),
+                                outputTransformation = WeightOutputTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedBorderColor = Color.Transparent,
+                                    disabledBorderColor = Color.Transparent,
+                                    focusedTextColor = contentColor,
+                                    unfocusedTextColor = contentColor,
+                                ),
+                                readOnly = useScrollWheelForInput,
+                                contentPadding =
+                                    OutlinedTextFieldDefaults.contentPaddingWithoutLabel(
+                                        start = 8.dp,
+                                        end = 8.dp,
+                                    )
+                            )
+                            if (useScrollWheelForInput) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .clip(MaterialTheme.shapes.extraLarge)
+                                        .clickable {
+                                            val value = set.load.doubleValue(unitSystem)
+                                            inputModalBottomSheetState =
+                                                InputModalBottomSheetState.Weight.create(
+                                                    integerWeight = value.toInt(),
+                                                    decimalWeight = value.getDecimalDigitsAsInteger()
+                                                )
+                                            inputSetId = set.id
+                                        }
+                                ) { }
+                            }
+                        }
+                    }
+                }
+                //Reps
+                Box(
+                    modifier = Modifier.weight(columns.value),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Box {
                         OutlinedTextField(
                             shape = MaterialTheme.shapes.large,
-                            modifier = Modifier.width(80.dp),
-                            state = weightTextFieldState,
+                            modifier = Modifier.widthIn(max = ValueFieldMaxWidth),
+                            state = repTextFieldState,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                textAlign = TextAlign.Center
+                            ),
                             lineLimits = TextFieldLineLimits.SingleLine,
-                            inputTransformation = WeightInputTransformation(),
-                            outputTransformation = WeightOutputTransformation(),
+                            inputTransformation = NumericInputTransformation(maxDecimalDigits = 0),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = OutlinedTextFieldDefaults.colors(
                                 unfocusedBorderColor = Color.Transparent,
@@ -1094,7 +1258,12 @@ private fun Set(
                                 focusedTextColor = contentColor,
                                 unfocusedTextColor = contentColor,
                             ),
-                            readOnly = useScrollWheelForInput
+                            readOnly = useScrollWheelForInput,
+                            contentPadding =
+                                OutlinedTextFieldDefaults.contentPaddingWithoutLabel(
+                                    start = 8.dp,
+                                    end = 8.dp,
+                                )
                         )
                         if (useScrollWheelForInput) {
                             Box(
@@ -1102,11 +1271,11 @@ private fun Set(
                                     .matchParentSize()
                                     .clip(MaterialTheme.shapes.extraLarge)
                                     .clickable {
-                                        val value = set.load.doubleValue(unitSystem)
                                         inputModalBottomSheetState =
-                                            InputModalBottomSheetState.Weight.create(
-                                                integerWeight = value.toInt(),
-                                                decimalWeight = value.getDecimalDigitsAsInteger()
+                                            InputModalBottomSheetState.Reps(
+                                                reps = (repTextFieldState.text.toString()
+                                                    .toIntOrNull()
+                                                    ?: set.reps)
                                             )
                                         inputSetId = set.id
                                     }
@@ -1114,51 +1283,23 @@ private fun Set(
                         }
                     }
                 }
-                //Reps
-                Box {
-                    OutlinedTextField(
-                        shape = MaterialTheme.shapes.large,
-                        modifier = Modifier.width(80.dp),
-                        state = repTextFieldState,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        inputTransformation = NumericInputTransformation(maxDecimalDigits = 0),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = Color.Transparent,
-                            focusedBorderColor = Color.Transparent,
-                            disabledBorderColor = Color.Transparent,
-                            focusedTextColor = contentColor,
-                            unfocusedTextColor = contentColor,
-                        ),
-                        readOnly = useScrollWheelForInput
-                    )
-                    if (useScrollWheelForInput) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clip(MaterialTheme.shapes.extraLarge)
-                                .clickable {
-                                    inputModalBottomSheetState = InputModalBottomSheetState.Reps(
-                                        reps = (repTextFieldState.text.toString().toIntOrNull()
-                                            ?: set.reps)
-                                    )
-                                    inputSetId = set.id
-                                }
-                        ) { }
-                    }
-                }
             }
 
             if (workout) {
-                Checkbox(
-                    checked = set.completed,
-                    onCheckedChange = { checked ->
-                        if (isThisSetStopwatchRunning) {
-                            updateIdSetWithRunningStopwatch(null)
+                Box(
+                    modifier = Modifier.width(SetTrailingSlotWidth),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Checkbox(
+                        checked = set.completed,
+                        onCheckedChange = { checked ->
+                            if (isThisSetStopwatchRunning) {
+                                updateIdSetWithRunningStopwatch(null)
+                            }
+                            updateSetCompleted(checked, set.id)
                         }
-                        updateSetCompleted(checked, set.id)
-                    }
-                )
+                    )
+                }
             }
         }
     }
@@ -1225,7 +1366,6 @@ private fun ExerciseCardPreview() {
                     idSetWithRunningStopwatch = currentIdSetWithRunningSet.value,
                     updateIdSetWithRunningStopwatch = { currentIdSetWithRunningSet.value = it },
                     workout = true,
-                    isDragging = false,
                     useScrollWheelForInput = false,
                     dismissScrollWheelInputAutomatically = false,
                     showExercisesImages = false,
@@ -1294,4 +1434,138 @@ private fun ExerciseCardPreview() {
             }
         }
     }
+}
+
+@Composable
+private fun ExerciseCardStaticPreview(
+    setMode: SetMode,
+    previousPerformances: List<PreviousPerformanceSet>?,
+    workout: Boolean = true,
+    dragged: Boolean = false,
+) {
+    val exerciseWithSets = UiExerciseWithSets(
+        exercise = UiExercise(
+            notes = "",
+            restTime = 90,
+            setMode = setMode
+        ),
+        sets = persistentListOf(UiSet(), UiSet(elapsedTime = 100)),
+        exerciseDC = UiExerciseDC(
+            name = "Exercise name",
+            images = persistentListOf("3_4_Sit-Up/0.jpg"),
+            equipment = Equipment.BARBELL
+        )
+    )
+    val dragInteractionSource = remember { MutableInteractionSource() }
+    if (dragged) {
+        LaunchedEffect(dragInteractionSource) {
+            dragInteractionSource.emit(DragInteraction.Start())
+        }
+    }
+    LibreFitTheme(dynamicColor = true, themeMode = ThemeMode.DARK) {
+        SharedTransitionLayout {
+            AnimatedVisibility(visible = true) {
+                ExerciseCard(
+                    animatedVisibilityScope = this,
+                    exerciseWithSets = exerciseWithSets,
+                    previousPerformances = previousPerformances,
+                    workout = workout,
+                    interactionSource = if (dragged) dragInteractionSource else null,
+                    useScrollWheelForInput = false,
+                    dismissScrollWheelInputAutomatically = false,
+                    showExercisesImages = false,
+                    defaultBarWeight = null,
+                    addSet = {},
+                    onDetail = { _, _ -> },
+                    onDelete = {},
+                    onReorderRequest = {},
+                    deleteSet = {},
+                    updateExerciseNotes = { _, _ -> },
+                    updateExerciseRestTime = { _, _ -> },
+                    updateExerciseSetMode = { _, _ -> },
+                    updateSetTime = { _, _ -> },
+                    updateSetReps = { _, _ -> },
+                    updateSetLoad = { _, _ -> },
+                    updateSetCompleted = { _, _ -> },
+                    showInfo = {},
+                    saveDefaultBarWeight = {},
+                )
+            }
+        }
+    }
+}
+
+@Preview(
+    name = "Duration with previous (360dp)",
+    widthDp = 360,
+    wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE
+)
+@Composable
+private fun ExerciseCardDurationPreview() {
+    ExerciseCardStaticPreview(
+        setMode = SetMode.DURATION,
+        previousPerformances = listOf(
+            PreviousPerformanceSet(time = 124),
+            PreviousPerformanceSet(time = 100)
+        ),
+    )
+}
+
+@Preview(
+    name = "Load with ragged previous (360dp)",
+    widthDp = 360,
+    wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE
+)
+@Composable
+private fun ExerciseCardRaggedPreviousPreview() {
+    // One previous entry for two sets: the second row must still reserve the
+    // previous slot so its fields stay under the Load/Reps labels.
+    ExerciseCardStaticPreview(
+        setMode = SetMode.LOAD,
+        previousPerformances = listOf(
+            PreviousPerformanceSet(reps = 10, load = Weight.kilograms(12.0))
+        ),
+    )
+}
+
+@Preview(
+    name = "Load with empty previous (360dp)",
+    widthDp = 360,
+    wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE
+)
+@Composable
+private fun ExerciseCardEmptyPreviousPreview() {
+    ExerciseCardStaticPreview(
+        setMode = SetMode.LOAD,
+        previousPerformances = emptyList(),
+    )
+}
+
+@Preview(
+    name = "Load without previous (360dp)",
+    widthDp = 360,
+    wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE
+)
+@Composable
+private fun ExerciseCardNoPreviousPreview() {
+    ExerciseCardStaticPreview(
+        setMode = SetMode.LOAD,
+        previousPerformances = null,
+    )
+}
+
+@Preview(
+    name = "Load dragged elevation (360dp)",
+    widthDp = 360,
+    wallpaper = Wallpapers.RED_DOMINATED_EXAMPLE
+)
+@Composable
+private fun ExerciseCardDraggedPreview() {
+    // Emits DragInteraction.Start into the card's interactionSource so the
+    // preview renders the Material 3 dragged elevation (8.dp).
+    ExerciseCardStaticPreview(
+        setMode = SetMode.LOAD,
+        previousPerformances = null,
+        dragged = true,
+    )
 }

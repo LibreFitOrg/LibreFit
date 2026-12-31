@@ -453,8 +453,7 @@ private fun SharedTransitionScope.WorkoutScreenContent(
                     // smoothly slide aside when swaps happen.
                     animateItemModifier = if (isSizeTransitioning)
                         Modifier.animateItem(placementSpec = null) else Modifier.animateItem()
-                ) { isDragging ->
-
+                ) {
                     val interactionSource = remember { MutableInteractionSource() }
                     // Safety net: if this card leaves composition mid-transition (deleted,
                     // scrolled out of the viewport, screen popped), its ExerciseCard
@@ -489,7 +488,7 @@ private fun SharedTransitionScope.WorkoutScreenContent(
                                 hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
                             }
                         ),
-                        isDragging = isDragging,
+                        interactionSource = interactionSource,
                         defaultBarWeight = defaultBarWeight,
                         dismissScrollWheelInputAutomatically = dismissScrollWheelInputAutomatically,
                         onReorderRequest = { isReorderingEnabled = true },
