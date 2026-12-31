@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - List flickering [#200](https://github.com/LibreFitOrg/LibreFit/issues/200)
+- Crash when leaving workout screen via Back [#215](https://github.com/LibreFitOrg/LibreFit/pull/215)
 
 ## [0.5.0] - 2026-09-18
 
