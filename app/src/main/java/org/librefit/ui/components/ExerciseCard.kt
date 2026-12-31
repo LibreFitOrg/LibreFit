@@ -441,12 +441,6 @@ fun SharedTransitionScope.ExerciseCard(
                         var showSlider by rememberSaveable { mutableStateOf(false) }
                         val haptic = LocalHapticFeedback.current
 
-                        // Manually trigger haptics when the discrete step changes during a drag
-                        LaunchedEffect(sliderState.value) {
-                            if (sliderState.isDragging) {
-                                haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                            }
-                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceAround,
@@ -486,7 +480,16 @@ fun SharedTransitionScope.ExerciseCard(
                         AnimatedVisibility(visible = showSlider) {
                             Slider(
                                 state = sliderState,
-                                onValueChange = {},
+                                // SliderState is controlled: write the gesture's candidate value back,
+                                // otherwise the thumb never moves (SliderState API contract).
+                                onValueChange = {
+                                    sliderState.value = it
+                                    // Tick once per discrete step crossed during a drag
+                                    // (onValueChange only fires when the snapped value changes).
+                                    if (sliderState.isDragging) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                                    }
+                                },
                                 onValueChangeFinished = {
                                     // Only hit the ViewModel when the user finishes dragging/clicking
                                     updateExerciseRestTime(
