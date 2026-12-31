@@ -324,22 +324,22 @@ fun SharedTransitionScope.ExerciseCard(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Column {
-                    AnimatedContent(
-                        targetState = isCollapsed,
-                        label = "DragHandleTransition",
-                    ) { isReordering ->
-                        if (isReordering) {
-                            IconButton(
-                                modifier = dragHandleModifier,
-                                onClick = {}
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_drag_handle),
-                                    contentDescription = stringResource(R.string.reorder)
-                                )
-                            }
-                        } else {
+                AnimatedContent(
+                    targetState = isCollapsed,
+                    label = "DragHandleTransition",
+                ) { isReordering ->
+                    if (isReordering) {
+                        IconButton(
+                            modifier = dragHandleModifier,
+                            onClick = {}
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_drag_handle),
+                                contentDescription = stringResource(R.string.reorder)
+                            )
+                        }
+                    } else {
+                        Box {
                             IconButton(
                                 onClick = { showMenu = true }
                             ) {
@@ -350,35 +350,37 @@ fun SharedTransitionScope.ExerciseCard(
                             }
                             DropdownMenuPopup(
                                 expanded = showMenu,
-                                onDismissRequest = { showMenu = false }) {
+                                onDismissRequest = { showMenu = false }
+                            ) {
                                 DropdownMenuGroup(
-                                    shapes = MenuDefaults.groupShape(0, 1) // Top-level group shape
+                                    shapes = MenuDefaults.groupShape(0, 1)
                                 ) {
-                                    // MenuDefaults.Label { Text("Header") }
                                     DropdownMenuItem(
+                                        onClick = {
+                                            showMenu = false
+                                            onReorderRequest()
+                                        },
                                         text = { Text(stringResource(R.string.reorder)) },
+                                        shape = MenuDefaults.leadingItemShape,
                                         leadingIcon = {
                                             Icon(
-                                                painterResource(R.drawable.ic_reorder),
-                                                stringResource(R.string.reorder)
+                                                painter = painterResource(R.drawable.ic_reorder),
+                                                contentDescription = null
                                             )
-                                        },
-                                        onClick = {
-                                            onReorderRequest()
-                                            showMenu = false
                                         }
                                     )
                                     DropdownMenuItem(
+                                        onClick = {
+                                            showMenu = false
+                                            onDelete(exerciseWithSets.exercise.id)
+                                        },
                                         text = { Text(stringResource(R.string.delete)) },
+                                        shape = MenuDefaults.trailingItemShape,
                                         leadingIcon = {
                                             Icon(
-                                                painterResource(R.drawable.ic_delete),
-                                                stringResource(R.string.delete)
+                                                painter = painterResource(R.drawable.ic_delete),
+                                                contentDescription = null
                                             )
-                                        },
-                                        onClick = {
-                                            onDelete(exerciseWithSets.exercise.id)
-                                            showMenu = false
                                         }
                                     )
                                 }
@@ -578,11 +580,11 @@ fun SharedTransitionScope.ExerciseCard(
                                         CheckableDropdownMenuItem(
                                             checked = isSelected,
                                             onCheckedChange = {
+                                                expanded = false
                                                 updateExerciseSetMode(
                                                     mode,
                                                     exerciseWithSets.exercise.id
                                                 )
-                                                expanded = false
                                             },
                                             text = {
                                                 Text(
@@ -593,14 +595,6 @@ fun SharedTransitionScope.ExerciseCard(
                                                     )
                                                 )
                                             },
-                                            trailingContent = if (exerciseWithSets.exercise.setMode == mode) {
-                                                {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.ic_check),
-                                                        contentDescription = stringResource(R.string.checkbox)
-                                                    )
-                                                }
-                                            } else null,
                                             // Expressive rounded shapes per item position in group
                                             shapes = MenuDefaults.itemShape(index, itemCount),
                                         )
