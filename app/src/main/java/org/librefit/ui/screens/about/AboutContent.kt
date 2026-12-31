@@ -128,6 +128,7 @@ private val contributorEntries = listOf(
     AboutEntry(R.string.VanemKrAu, action = url(R.string.url_VanemKrAu)),
     AboutEntry(R.string.allddd, action = url(R.string.url_allddd)),
     AboutEntry(R.string.UbioZur, action = url(R.string.url_UbioZur)),
+    AboutEntry(R.string.vinxa, action = url(R.string.url_vinxa)),
 )
 
 private val translatorEntries = listOf(

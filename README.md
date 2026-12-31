@@ -228,6 +228,7 @@ Thanks to everyone who helped the project!
 
 - [b3nj5m1n](https://github.com/b3nj5m1n) : [#28](https://github.com/LibreFitOrg/LibreFit/pull/28)
 - [ByYeah](https://github.com/ByYeah) : [#111](https://github.com/LibreFitOrg/LibreFit/pull/111)
+- [vinxa](https://github.com/vinxa) : [#160](https://github.com/LibreFitOrg/LibreFit/pull/160)
 
 > [Contribute to dataset](CONTRIBUTING.md#improving-exercises-dataset) to be listed here.
 
