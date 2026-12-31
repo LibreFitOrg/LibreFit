@@ -100,6 +100,7 @@ class BeforeSavingScreenViewModel(
     }
 
     fun updateWorkoutTitle(string: String) {
+        if (workout.value.title == string) return
         _workout.update { currentWorkout ->
             currentWorkout.copy(title = string)
         }
@@ -114,6 +115,7 @@ class BeforeSavingScreenViewModel(
     }
 
     fun updateWorkoutNotes(newNotes: String) {
+        if (workout.value.notes == newNotes) return
         _workout.update { currentWorkout ->
             currentWorkout.copy(notes = newNotes)
         }

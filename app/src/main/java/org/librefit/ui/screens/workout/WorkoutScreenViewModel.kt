@@ -313,6 +313,9 @@ class WorkoutScreenViewModel(
     }
 
     fun updateSetReps(reps: Int, id: Long) {
+        if (exercises.value.firstOrNull { e -> e.sets.any { it.id == id } }
+                ?.sets?.firstOrNull { it.id == id }?.reps == reps
+        ) return
         _exercises.update { currentExercises ->
             currentExercises.map { exercise ->
                 if (exercise.sets.any { it.id == id }) {
@@ -328,6 +331,9 @@ class WorkoutScreenViewModel(
     }
 
     fun updateSetLoad(load: Weight, id: Long) {
+        if (exercises.value.firstOrNull { e -> e.sets.any { it.id == id } }
+                ?.sets?.firstOrNull { it.id == id }?.load == load
+        ) return
         _exercises.update { currentExercises ->
             currentExercises.map { exercise ->
                 if (exercise.sets.any { it.id == id }) {
@@ -380,6 +386,7 @@ class WorkoutScreenViewModel(
     }
 
     fun updateExerciseNotes(notes: String, id: Long) {
+        if (exercises.value.firstOrNull { it.exercise.id == id }?.exercise?.notes == notes) return
         _exercises.update { currentExercises ->
             currentExercises.map { eWs ->
                 if (eWs.exercise.id == id) eWs.copy(exercise = eWs.exercise.copy(notes = notes)) else eWs

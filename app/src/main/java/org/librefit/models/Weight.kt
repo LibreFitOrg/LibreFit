@@ -142,10 +142,7 @@ value class Weight private constructor(
         fun auto(value: Double): Weight {
             val unitSystem = LocalUnitSystem.current
 
-            return when (unitSystem) {
-                UnitSystem.METRIC -> kilograms(value)
-                UnitSystem.IMPERIAL -> pounds(value)
-            }
+            return auto(value, unitSystem)
         }
 
         /**

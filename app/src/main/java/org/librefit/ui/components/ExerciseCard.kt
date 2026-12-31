@@ -73,6 +73,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -98,6 +99,7 @@ import coil3.compose.AsyncImage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.librefit.R
 import org.librefit.enums.InfoMode
 import org.librefit.enums.PreviousPerformanceSet
@@ -119,8 +121,13 @@ import org.librefit.ui.models.formatToText
 import org.librefit.ui.theme.LibreFitTheme
 import org.librefit.util.Formatter
 import org.librefit.util.Formatter.getDecimalDigitsAsInteger
+import org.librefit.util.textFieldTransformations.NumericInputTransformation
 import org.librefit.util.textFieldTransformations.TimeInputTransformation
 import org.librefit.util.textFieldTransformations.TimeOutputTransformation
+import org.librefit.util.textFieldTransformations.WeightInputTransformation
+import org.librefit.util.textFieldTransformations.WeightOutputTransformation
+import org.librefit.util.textFieldTransformations.toWeightDigitsBuffer
+import org.librefit.util.textFieldTransformations.weightBufferToWeight
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 
@@ -387,12 +394,32 @@ fun SharedTransitionScope.ExerciseCard(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val notesTextFieldState = rememberTextFieldState(
+                        initialText = exerciseWithSets.exercise.notes
+                    )
+                    // External writes (async load) must reach the buffer; compare against
+                    // the current text so self-writes from typing never move the cursor.
+                    LaunchedEffect(exerciseWithSets.exercise.notes) {
+                        val external = exerciseWithSets.exercise.notes
+                        if (notesTextFieldState.text.toString() != external) {
+                            notesTextFieldState.setTextAndPlaceCursorAtEnd(external)
+                        }
+                    }
+                    val currentExerciseNotes by rememberUpdatedState(exerciseWithSets.exercise.notes)
+                    LaunchedEffect(notesTextFieldState) {
+                        snapshotFlow { notesTextFieldState.text.toString() }
+                            .distinctUntilChanged()
+                            .collectLatest { text ->
+                                if (text != currentExerciseNotes) {
+                                    updateExerciseNotes(text, exerciseWithSets.exercise.id)
+                                }
+                            }
+                    }
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(text = stringResource(id = R.string.notes)) },
-                        value = exerciseWithSets.exercise.notes,
-                        onValueChange = { updateExerciseNotes(it, exerciseWithSets.exercise.id) }
+                        state = notesTextFieldState
                     )
 
                     //Rest timer slider
@@ -508,12 +535,20 @@ fun SharedTransitionScope.ExerciseCard(
                                 .padding(start = 10.dp, end = 10.dp)
                                 .weight(0.5f)
                         ) {
+                            val setModeText =
+                                stringResource(Formatter.setModeToStringId(exerciseWithSets.exercise.setMode))
+                            val setModeTextFieldState =
+                                rememberTextFieldState(initialText = setModeText)
+                            LaunchedEffect(setModeText) {
+                                if (setModeTextFieldState.text.toString() != setModeText) {
+                                    setModeTextFieldState.setTextAndPlaceCursorAtEnd(setModeText)
+                                }
+                            }
                             OutlinedTextField(
                                 shape = MaterialTheme.shapes.large,
                                 readOnly = true,
-                                value = stringResource(Formatter.setModeToStringId(exerciseWithSets.exercise.setMode)),
-                                onValueChange = {},
-                                singleLine = true,
+                                state = setModeTextFieldState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 trailingIcon = {
                                     ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
                                 },
@@ -747,11 +782,62 @@ private fun Set(
         initialText = Formatter.formateSecondsInMinutesAndSeconds(set.elapsedTime)
             .filter { it != ':' }
     )
-    var repValue by rememberSaveable(set.reps) { mutableStateOf(set.reps.toString()) }
-    var weightValue by rememberSaveable(set.load) {
-        mutableStateOf(
-            set.load.doubleValue(unitSystem).toString()
-        )
+    // Fixed-point digits buffer (e.g. "0011" for 0.11), like the time field: append-typing
+    // edits the least significant digit, so the field never reformats mid-edit. Conversion
+    // lives in WeightBuffer: values are rounded (not truncated) and never clamped, so a
+    // loaded load above 999.99 is displayed faithfully; the cap only limits typed input.
+    val weightTextFieldState = rememberTextFieldState(
+        initialText = set.load.toWeightDigitsBuffer(unitSystem)
+    )
+    val repTextFieldState = rememberTextFieldState(initialText = set.reps.toString())
+
+    // Sync weight with text field (external writers: bottom sheet, apply previous set, unit change).
+    // Compare by parsed value so self-writes (from typing) never reformat the field mid-edit.
+    LaunchedEffect(set.load, unitSystem) {
+        val formatted = set.load.toWeightDigitsBuffer(unitSystem)
+        if (weightTextFieldState.text.toString().weightBufferToWeight(unitSystem) != set.load) {
+            weightTextFieldState.setTextAndPlaceCursorAtEnd(formatted)
+        }
+    }
+
+    // Sync reps with text field. Compare by parsed value, treating blank as 0 (the
+    // collector's contract), so a field cleared mid-edit is never rewritten to "0".
+    LaunchedEffect(set.reps) {
+        val formatted = set.reps.toString()
+        val bufferValue = Formatter.parseIntegerFromString(repTextFieldState.text.toString()) ?: 0
+        if (bufferValue != set.reps) {
+            repTextFieldState.setTextAndPlaceCursorAtEnd(formatted)
+        }
+    }
+
+    // Sync weight text field with load (blank writes 0.0, restoring the pre-migration contract).
+    // Guard against unchanged values so composition (initial emission) or a scroll-off/on
+    // re-entry never rewrites the load in the ViewModel or re-triggers repository sync.
+    val currentLoad by rememberUpdatedState(set.load)
+    LaunchedEffect(weightTextFieldState) {
+        snapshotFlow { weightTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { rawText ->
+                val newLoad = rawText.weightBufferToWeight(unitSystem)
+                if (newLoad != currentLoad) {
+                    updateSetLoad(newLoad, set.id)
+                }
+            }
+    }
+
+    // Sync reps text field with reps. Blank writes 0 (like the weight field), so the
+    // field and the model never diverge: clearing the field persists 0 instead of
+    // silently keeping the last value (which a following prefilled set would resurrect).
+    val currentReps by rememberUpdatedState(set.reps)
+    LaunchedEffect(repTextFieldState) {
+        snapshotFlow { repTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { rawText ->
+                val newReps = Formatter.parseIntegerFromString(rawText) ?: 0
+                if (newReps != currentReps) {
+                    updateSetReps(newReps, set.id)
+                }
+            }
     }
 
     // Sync elapsed time with time text field
@@ -996,20 +1082,11 @@ private fun Set(
                         OutlinedTextField(
                             shape = MaterialTheme.shapes.large,
                             modifier = Modifier.width(80.dp),
-                            value = weightValue,
-                            onValueChange = { string ->
-                                weightValue = Formatter.normalizeNumericString(string)
-
-                                updateSetLoad(
-                                    Weight.auto(
-                                        Formatter.parseDoubleFromString(weightValue) ?: 0.0,
-                                        unitSystem
-                                    ),
-                                    set.id
-                                )
-                            },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            state = weightTextFieldState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            inputTransformation = WeightInputTransformation(),
+                            outputTransformation = WeightOutputTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             colors = OutlinedTextFieldDefaults.colors(
                                 unfocusedBorderColor = Color.Transparent,
                                 focusedBorderColor = Color.Transparent,
@@ -1042,14 +1119,9 @@ private fun Set(
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.width(80.dp),
-                        value = repValue,
-                        onValueChange = { string ->
-                            repValue = Formatter.normalizeNumericString(string)
-                            Formatter.parseIntegerFromString(repValue)?.let {
-                                updateSetReps(it, set.id)
-                            }
-                        },
-                        singleLine = true,
+                        state = repTextFieldState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        inputTransformation = NumericInputTransformation(maxDecimalDigits = 0),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedBorderColor = Color.Transparent,
@@ -1067,7 +1139,8 @@ private fun Set(
                                 .clip(MaterialTheme.shapes.extraLarge)
                                 .clickable {
                                     inputModalBottomSheetState = InputModalBottomSheetState.Reps(
-                                        reps = repValue.toInt()
+                                        reps = (repTextFieldState.text.toString().toIntOrNull()
+                                            ?: set.reps)
                                     )
                                     inputSetId = set.id
                                 }

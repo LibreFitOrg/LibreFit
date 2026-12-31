@@ -112,12 +112,16 @@ class EditExerciseScreenViewModel(
     }
 
     fun updateInstructions(newInstructions: String) {
+        if (exerciseDC.value.instructions.firstOrNull() == newInstructions &&
+            exerciseDC.value.instructions.size == 1
+        ) return
         _exerciseDC.update {
             it.copy(instructions = persistentListOf(newInstructions))
         }
     }
 
     fun updateName(newName: String) {
+        if (exerciseDC.value.name == newName) return
         _exerciseDC.update { it.copy(name = newName) }
     }
 }

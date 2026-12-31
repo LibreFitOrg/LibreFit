@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 import org.librefit.R
@@ -278,6 +280,83 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
         }
     }
 
+    val titleTextFieldState = rememberTextFieldState(initialText = workout.title)
+    // External writes (async load) must reach the buffer; compare against the current
+    // text so self-writes from typing never move the cursor mid-edit.
+    LaunchedEffect(workout.title) {
+        if (titleTextFieldState.text.toString() != workout.title) {
+            titleTextFieldState.setTextAndPlaceCursorAtEnd(workout.title)
+        }
+    }
+    val currentWorkoutTitle by rememberUpdatedState(workout.title)
+    LaunchedEffect(titleTextFieldState) {
+        snapshotFlow { titleTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutTitle) {
+                    updateWorkoutTitle(text)
+                }
+            }
+    }
+
+    val notesTextFieldState = rememberTextFieldState(initialText = workout.notes)
+    LaunchedEffect(workout.notes) {
+        if (notesTextFieldState.text.toString() != workout.notes) {
+            notesTextFieldState.setTextAndPlaceCursorAtEnd(workout.notes)
+        }
+    }
+    val currentWorkoutNotes by rememberUpdatedState(workout.notes)
+    LaunchedEffect(notesTextFieldState) {
+        snapshotFlow { notesTextFieldState.text.toString() }
+            .distinctUntilChanged()
+            .collectLatest { text ->
+                if (text != currentWorkoutNotes) {
+                    updateWorkoutNotes(text)
+                }
+            }
+    }
+
+    val completedDateText = Formatter.getShortDateFromLocalDate(workout.completed)
+    val completedDateTextFieldState = rememberTextFieldState(initialText = completedDateText)
+    LaunchedEffect(completedDateText) {
+        if (completedDateTextFieldState.text.toString() != completedDateText) {
+            completedDateTextFieldState.setTextAndPlaceCursorAtEnd(completedDateText)
+        }
+    }
+
+    val volumeText = volumeExercises.doubleValueAsString()
+    val volumeTextFieldState = rememberTextFieldState(initialText = volumeText)
+    LaunchedEffect(volumeText) {
+        if (volumeTextFieldState.text.toString() != volumeText) {
+            volumeTextFieldState.setTextAndPlaceCursorAtEnd(volumeText)
+        }
+    }
+
+    val exercisesCountText = "${exercises.size}"
+    val exercisesCountTextFieldState = rememberTextFieldState(initialText = exercisesCountText)
+    LaunchedEffect(exercisesCountText) {
+        if (exercisesCountTextFieldState.text.toString() != exercisesCountText) {
+            exercisesCountTextFieldState.setTextAndPlaceCursorAtEnd(exercisesCountText)
+        }
+    }
+
+    val totalSetsText = "${exercises.sumOf { it.sets.size }}"
+    val totalSetsTextFieldState = rememberTextFieldState(initialText = totalSetsText)
+    LaunchedEffect(totalSetsText) {
+        if (totalSetsTextFieldState.text.toString() != totalSetsText) {
+            totalSetsTextFieldState.setTextAndPlaceCursorAtEnd(totalSetsText)
+        }
+    }
+
+    val completedSetsText =
+        "${exercises.sumOf { exercise -> exercise.sets.filter { it.completed }.size }}"
+    val completedSetsTextFieldState = rememberTextFieldState(initialText = completedSetsText)
+    LaunchedEffect(completedSetsText) {
+        if (completedSetsTextFieldState.text.toString() != completedSetsText) {
+            completedSetsTextFieldState.setTextAndPlaceCursorAtEnd(completedSetsText)
+        }
+    }
+
     LibreFitScaffold(
         title = AnnotatedString(stringResource(R.string.overview)),
         navigateBack = onNavigateBack,
@@ -296,10 +375,9 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.title,
+                    state = titleTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    onValueChange = updateWorkoutTitle,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     trailingIcon = {
                         if (isTitleEmpty || isTitleTooLong) {
                             Icon(
@@ -326,9 +404,8 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
             item {
                 OutlinedTextField(
                     shape = MaterialTheme.shapes.large,
-                    value = workout.notes,
+                    state = notesTextFieldState,
                     modifier = Modifier.fillMaxWidth(),
-                    onValueChange = updateWorkoutNotes,
                     label = { Text(text = stringResource(id = R.string.notes)) },
                 )
             }
@@ -377,8 +454,8 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = Formatter.getShortDateFromLocalDate(workout.completed),
-                        onValueChange = {},
+                        state = completedDateTextFieldState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         label = { Text(stringResource(R.string.label_when)) },
                         readOnly = true,
                         trailingIcon = {
@@ -401,21 +478,19 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = volumeExercises.doubleValueAsString(),
+                        state = volumeTextFieldState,
                         label = { Text(stringResource(R.string.volume)) },
                         suffix = { Text(autoUnitSuffix()) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = "${exercises.size}",
+                        state = exercisesCountTextFieldState,
                         label = { Text(stringResource(R.string.exercises)) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                 }
             }
@@ -428,24 +503,18 @@ fun SharedTransitionScope.BeforeSavingScreenContent(
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = "${exercises.sumOf { it.sets.size }}",
+                        state = totalSetsTextFieldState,
                         label = { Text(stringResource(R.string.total_sets)) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                     OutlinedTextField(
                         shape = MaterialTheme.shapes.large,
                         modifier = Modifier.weight(0.5f),
-                        value = "${
-                            exercises.sumOf { exercise ->
-                                exercise.sets.filter { it.completed }.size
-                            }
-                        }",
+                        state = completedSetsTextFieldState,
                         label = { Text(stringResource(R.string.completed_sets)) },
-                        onValueChange = {},
                         readOnly = true,
-                        singleLine = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                     )
                 }
             }

@@ -42,6 +42,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ElevatedCard
@@ -349,6 +352,24 @@ private fun DetailsPage(
     maxHeight: Dp,
     exercise: UiExerciseDC
 ) {
+    @Composable
+    fun ReadOnlyTextField(modifier: Modifier = Modifier, text: String, label: String) {
+        val textFieldState = rememberTextFieldState(initialText = text)
+        LaunchedEffect(text) {
+            if (textFieldState.text.toString() != text) {
+                textFieldState.setTextAndPlaceCursorAtEnd(text)
+            }
+        }
+        OutlinedTextField(
+            shape = MaterialTheme.shapes.large,
+            modifier = modifier,
+            state = textFieldState,
+            label = { Text(label) },
+            readOnly = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+        )
+    }
+
     LazyColumn(
         modifier = Modifier.height(maxHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -359,34 +380,22 @@ private fun DetailsPage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (exercise.force != null) {
-                    OutlinedTextField(
-                        shape = MaterialTheme.shapes.large,
+                    ReadOnlyTextField(
                         modifier = Modifier.weight(1f),
-                        value = stringResource(Formatter.exerciseEnumToStringId(exercise.force)),
-                        label = { Text(stringResource(R.string.force)) },
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
+                        text = stringResource(Formatter.exerciseEnumToStringId(exercise.force)),
+                        label = stringResource(R.string.force)
                     )
                 }
-                OutlinedTextField(
-                    shape = MaterialTheme.shapes.large,
+                ReadOnlyTextField(
                     modifier = Modifier.weight(1f),
-                    value = stringResource(Formatter.exerciseEnumToStringId(exercise.level)),
-                    label = { Text(stringResource(R.string.level)) },
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
+                    text = stringResource(Formatter.exerciseEnumToStringId(exercise.level)),
+                    label = stringResource(R.string.level)
                 )
                 if (exercise.mechanic != null) {
-                    OutlinedTextField(
-                        shape = MaterialTheme.shapes.large,
+                    ReadOnlyTextField(
                         modifier = Modifier.weight(1f),
-                        value = stringResource(Formatter.exerciseEnumToStringId(exercise.mechanic)),
-                        label = { Text(stringResource(R.string.mechanic)) },
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
+                        text = stringResource(Formatter.exerciseEnumToStringId(exercise.mechanic)),
+                        label = stringResource(R.string.mechanic)
                     )
                 }
             }
@@ -396,24 +405,16 @@ private fun DetailsPage(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (exercise.equipment != null) {
-                    OutlinedTextField(
-                        shape = MaterialTheme.shapes.large,
+                    ReadOnlyTextField(
                         modifier = Modifier.weight(1f),
-                        value = stringResource(Formatter.exerciseEnumToStringId(exercise.equipment)),
-                        label = { Text(stringResource(R.string.equipment)) },
-                        onValueChange = {},
-                        readOnly = true,
-                        singleLine = true,
+                        text = stringResource(Formatter.exerciseEnumToStringId(exercise.equipment)),
+                        label = stringResource(R.string.equipment)
                     )
                 }
-                OutlinedTextField(
-                    shape = MaterialTheme.shapes.large,
+                ReadOnlyTextField(
                     modifier = Modifier.weight(1f),
-                    value = stringResource(Formatter.exerciseEnumToStringId(exercise.category)),
-                    label = { Text(stringResource(R.string.category)) },
-                    onValueChange = {},
-                    readOnly = true,
-                    singleLine = true,
+                    text = stringResource(Formatter.exerciseEnumToStringId(exercise.category)),
+                    label = stringResource(R.string.category)
                 )
             }
         }
